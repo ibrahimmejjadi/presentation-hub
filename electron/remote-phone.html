@@ -1,0 +1,175 @@
+<!doctype html>
+<!-- The phone remote's page (served by electron/remote.cjs to the phone on the same Wi-Fi).
+     "Clicker" layout (the author's pick on the Decisions board, 27 Nov 2026): one huge Next button with the
+     next slide's title, Back / Black / Pause 3D under it, the slide number, pace and timer on top.
+     No notes on the phone: the paper cue sheet stays.
+     Self-contained: the phone may have no internet, so no fonts or scripts from outside. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080C15">
+<title>Presentation Hub remote</title>
+<style>
+:root{--bg:#080C15;--surface:#111A2A;--surface2:#162036;--line:#22304C;--line2:#33466E;--fg:#E9EEF6;--muted:#8E9AB1;--dim:#55627E;
+  --accent:#88AAFF;--ink:#0A1222;--ice:#AEDDE8;--teal:#7FC4C9;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--sans)}
+body{display:flex;flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overscroll-behavior:none}
+[hidden]{display:none!important}
+.top{display:flex;align-items:center;gap:10px;font-family:var(--mono)}
+.count{font-size:15px;color:var(--muted)} .count b{color:var(--fg);font-weight:500}
+.pace{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line2);color:var(--teal)}
+.pace.ahead{color:var(--accent)} .pace.behind{color:var(--ice);border-color:var(--ice)}
+.timer{margin-left:auto;font-size:28px;font-variant-numeric:tabular-nums;background:none;border:0;color:var(--fg);padding:0;font-family:var(--mono)}
+.chip{font:12px var(--mono);padding:3px 10px;border-radius:99px;background:var(--fg);color:var(--ink)}
+h1{font-size:24px;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.01em}
+.now{margin:0;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now b{color:var(--fg);font-weight:600}
+.big{flex:1;min-height:0;height:auto;border-radius:22px;background:var(--accent);color:var(--ink);border:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:left;padding:22px;gap:4px}
+.big .arrow{font:800 64px/1 var(--sans);align-self:flex-end;margin-bottom:auto}
+.big .lbl{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.big .nt{font:800 30px/1.1 var(--sans);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.big:disabled{opacity:.45}
+.bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.bar button{height:72px}
+button{font:600 16px var(--sans);color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:16px;height:66px;touch-action:manipulation;cursor:pointer}
+button:active{transform:scale(.97)}
+button small{display:block;font:500 11px var(--mono);color:var(--muted)}
+button.on{background:var(--fg);color:var(--ink)}
+.go{background:var(--accent);color:var(--ink);border-color:var(--accent);text-align:left;padding:0 16px;overflow:hidden}
+.go small{color:var(--ink);opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go:disabled{opacity:.45}
+.conn{font:12px var(--mono);color:var(--dim);display:flex;align-items:center;gap:7px}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--teal)} .conn.off i{background:var(--dim)}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}
+.center p{color:var(--muted);margin:0}
+.code{display:flex;gap:10px;justify-content:center}
+.code input{width:100%;max-width:240px;font:600 34px var(--mono);letter-spacing:.4em;text-align:center;padding:12px 0 12px .4em;border-radius:14px;border:1px solid var(--line2);background:var(--surface);color:var(--fg)}
+.code input:focus{outline:2px solid var(--accent);outline-offset:2px}
+.err{color:var(--ice);min-height:1.5em}
+.pair{background:var(--accent);color:var(--ink);border-color:var(--accent);max-width:240px;width:100%;margin:0 auto}
+</style>
+</head>
+<body>
+<section class="center" id="v-pair" hidden>
+  <h1>Presentation Hub remote</h1>
+  <p>Type the 4-digit code shown on the laptop.</p>
+  <form class="code" id="pair-form" autocomplete="off"><input id="pair-code" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="Code"></form>
+  <div class="err" id="pair-err" role="alert"></div>
+  <button class="pair" id="pair-go" type="button">Connect</button>
+</section>
+
+<section class="center" id="v-wait" hidden>
+  <h1 id="wait-title">Connected</h1>
+  <p id="wait-text">Open a deck on the laptop and press Present. This page follows it.</p>
+</section>
+
+<div class="top" id="v-top" hidden>
+  <span class="count" id="count"></span>
+  <span class="pace" id="pace" hidden></span>
+  <span class="chip" id="black-chip" hidden>Black</span>
+  <button class="timer" id="timer" type="button" aria-label="Time since you started presenting">0:00</button>
+</div>
+<p class="now" id="now" hidden>Now: <b id="title"></b></p>
+<button class="big" id="b-next" type="button" hidden><span class="arrow" aria-hidden="true">&rarr;</span><span class="lbl" id="next-lbl">Tap for next</span><span class="nt" id="next-title"></span></button>
+<div class="bar" id="v-bar" hidden>
+  <button id="b-prev" type="button">&larr; Back</button>
+  <button id="b-black" type="button">Black<small>B</small></button>
+  <button id="b-pause" type="button">Pause 3D<small>P</small></button>
+</div>
+<div class="conn off" id="conn"><i></i><span id="conn-text">Connecting...</span></div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var k = '';
+  try { k = sessionStorage.getItem('ph-k') || ''; } catch (e) {}
+  var m = /[#&]k=([0-9a-f]{32})/.exec(location.hash);
+  if (m){ k = m[1]; try { sessionStorage.setItem('ph-k', k); } catch (e) {} try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  var st = null, got = 0, es = null;
+  function fmt(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function show(view){
+    $('v-pair').hidden = view !== 'pair'; $('v-wait').hidden = view !== 'wait';
+    ['v-top', 'now', 'b-next', 'v-bar'].forEach(function(id){ $(id).hidden = view !== 'live'; });
+  }
+  function conn(ok, text){ $('conn').className = 'conn' + (ok ? '' : ' off'); $('conn-text').textContent = text; }
+
+  /* ---- Pairing with the code ---- */
+  function pair(){
+    var c = $('pair-code').value.replace(/\D/g, '');
+    if (c.length !== 4){ $('pair-err').textContent = 'The code has 4 digits.'; return; }
+    $('pair-err').textContent = '';
+    fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c }) })
+      .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+      .then(function(r){
+        if (!r.ok){ $('pair-err').textContent = r.j.error || 'That did not work.'; $('pair-code').value = ''; return; }
+        k = r.j.k; try { sessionStorage.setItem('ph-k', k); } catch (e) {}
+        listen();
+      })
+      .catch(function(){ $('pair-err').textContent = 'The laptop does not answer. Is the remote still on, and the phone on the same Wi-Fi?'; });
+  }
+  $('pair-go').addEventListener('click', pair);
+  $('pair-form').addEventListener('submit', function(e){ e.preventDefault(); pair(); });
+  $('pair-code').addEventListener('input', function(){ if (this.value.replace(/\D/g, '').length === 4) pair(); });
+
+  /* ---- Live state from the laptop ---- */
+  function paint(){
+    if (!st || !st.presenting){ show('wait'); $('wait-title').textContent = 'Connected'; $('wait-text').textContent = 'Open a deck on the laptop and press Present. This page follows it.'; return; }
+    show('live');
+    $('count').innerHTML = '';
+    var b = document.createElement('b'); b.textContent = String(st.i + 1).padStart(2, '0');
+    $('count').appendChild(b); $('count').appendChild(document.createTextNode(' / ' + String(st.n).padStart(2, '0')));
+    $('title').textContent = st.title || ('Slide ' + (st.i + 1));
+    $('next-title').textContent = st.next ? st.next : (st.rehearsing ? 'End the rehearsal' : 'End of the presentation');
+    $('next-lbl').textContent = st.next || st.rehearsing ? 'Tap for next' : 'Last slide';
+    $('b-next').disabled = !st.next && !st.rehearsing;
+    $('b-black').classList.toggle('on', !!st.black); $('black-chip').hidden = !st.black;
+    $('b-pause').classList.toggle('on', !!st.paused);
+    tick();
+  }
+  var lastI = -1;
+  function tick(){
+    if (!st || !st.presenting) return;
+    var t = st.elapsed + (Date.now() - got) / 1000;
+    $('timer').textContent = fmt(t);
+    var p = st.plan, el = $('pace');
+    if (!p){ el.hidden = true; return; }
+    el.hidden = false;
+    if (t < p.start - 5){ el.textContent = fmt(p.start - t) + ' ahead'; el.className = 'pace ahead'; }
+    else if (t <= p.end){ el.textContent = 'On time'; el.className = 'pace'; }
+    else { el.textContent = fmt(t - p.end) + ' behind'; el.className = 'pace behind'; }
+  }
+  setInterval(tick, 500);
+  function listen(){
+    if (es) es.close();
+    conn(false, 'Connecting...');
+    fetch('/api/ping?k=' + k).then(function(r){
+      if (!r.ok){ k = ''; try { sessionStorage.removeItem('ph-k'); } catch (e) {} show('pair'); conn(false, 'Not connected'); $('pair-code').focus(); return; }
+      es = new EventSource('/api/events?k=' + k);
+      es.onopen = function(){ conn(true, 'Connected to Presentation Hub'); };
+      es.onmessage = function(e){
+        try { st = JSON.parse(e.data); } catch (err) { return; }
+        got = Date.now();
+        if (st.i !== lastI) lastI = st.i;
+        paint();
+      };
+      es.onerror = function(){ conn(false, 'Connection lost. Trying again... (is the remote still on, and the phone on the same Wi-Fi?)'); };
+    }).catch(function(){ show('wait'); $('wait-title').textContent = 'Not connected'; $('wait-text').textContent = 'The laptop does not answer. Check that the phone is on the same Wi-Fi and that the remote is on, then reload this page.'; conn(false, 'Not connected'); });
+  }
+  /* ---- Buttons ---- */
+  function cmd(c){
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+    fetch('/api/cmd?k=' + k, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: c }) })
+      .catch(function(){ conn(false, 'That tap did not reach the laptop. Try again.'); });
+  }
+  $('b-next').addEventListener('click', function(){ cmd('next'); });
+  $('b-prev').addEventListener('click', function(){ cmd('prev'); });
+  $('b-black').addEventListener('click', function(){ cmd('black'); });
+  $('b-pause').addEventListener('click', function(){ cmd('pause'); });
+  if (k) listen(); else { show('pair'); conn(false, 'Not connected'); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,962 @@
+/* Layout: a dark presenter's studio. Hub = personal library with one live 3D core; Deck = 16:9 stage, text left, 3D object right. */
+:root{
+  color-scheme: dark;
+  --bg:#080C15;
+  --bg-2:#0D1320;
+  --surface:#111A2A;
+  --surface-2:#162036;
+  --line:#22304C;
+  --line-2:#33466E;
+  --fg:#E9EEF6;
+  --muted:#8E9AB1;
+  --dim:#55627E;
+  --accent:#88AAFF;
+  --accent-ink:#0A1222;
+  --ice:#AEDDE8;
+  --f-display:'Manrope','Segoe UI',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.7,.1,1);
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body.deck-mode{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+
+.backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(60% 50% at 78% 30%, rgba(136,170,255,.10), transparent 70%),
+    radial-gradient(50% 60% at 10% 100%, rgba(174,221,232,.05), transparent 70%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 100%)}
+.backdrop::after{content:"";position:absolute;inset:0;opacity:.35;
+  background-image:radial-gradient(rgba(142,154,177,.22) 1px, transparent 1px);background-size:28px 28px;
+  -webkit-mask-image:radial-gradient(70% 60% at 50% 40%, #000 20%, transparent 80%);mask-image:radial-gradient(70% 60% at 50% 40%, #000 20%, transparent 80%)}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .35s ease}
+
+/* Loader */
+#loader{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;transition:opacity .6s ease, visibility 0s .6s}
+#loader.done{opacity:0;visibility:hidden}
+.ld{width:min(360px,calc(100% - 48px));display:flex;flex-direction:column;gap:18px}
+#ld-cube{width:260px;height:260px;max-width:100%;align-self:center;touch-action:none;cursor:grab;margin-bottom:8px}
+#ld-cube:active{cursor:grabbing}
+.ld-hint{margin:0;font-size:12px;color:var(--dim);text-align:center}
+#ld-enter{align-self:center}
+.ld-brand{justify-content:center;display:flex;align-items:center;gap:12px;font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:-.01em}
+.ld-bar{height:2px;background:var(--line);border-radius:2px;overflow:hidden}
+.ld-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ice));transition:width .35s var(--ease)}
+.ld-row{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.04em}
+.mark{width:30px;height:30px;color:var(--accent);flex:none;display:block}
+/* The animated Orbit logo (logo.js draws it inside the span). */
+.mark svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+
+/* Hub */
+#hub{position:relative;z-index:2;min-height:100%;padding-left:max(24px, env(safe-area-inset-left, 0px));padding-right:max(24px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1200px;margin:0 auto}
+.nav{display:flex;align-items:center;justify-content:space-between;padding-block:24px}
+.brand{display:flex;align-items:center;gap:12px;font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:-.01em}
+.nav-meta{font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:center;padding-block:40px 56px}
+.hero-text{display:flex;flex-direction:column;gap:22px;min-width:0}
+.eyebrow-ui{font-family:var(--f-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.hero h1{font-family:var(--f-display);font-weight:800;font-size:clamp(48px,7.2vw,98px);line-height:.95;letter-spacing:-.04em;margin:0;text-wrap:balance}
+.hero h1 span{color:var(--muted)}
+.hero p{margin:0;max-width:46ch;color:var(--muted);font-size:18px}
+.hero-visual{aspect-ratio:1/1;width:100%;max-width:100%;min-height:300px}
+.kbd-row{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:13px;color:var(--muted)}
+kbd{font-family:var(--f-mono);font-size:12px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 7px;margin-right:6px}
+
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0 0 18px}
+.sec-head h2{margin:0;font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:-.01em}
+.sec-head span{font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.06em}
+
+.feature{display:grid;grid-template-columns:1.1fr 1fr;background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-bottom:56px}
+.thumb{position:relative;aspect-ratio:16/10;max-width:100%;background:
+  radial-gradient(70% 70% at 60% 45%, rgba(136,170,255,.16), transparent 70%),
+  linear-gradient(160deg,var(--surface-2),var(--bg-2));overflow:hidden}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:transform .8s var(--ease)}
+.feature:hover .thumb img,.card:hover .thumb img{transform:scale(1.04)}
+.thumb-tag{position:absolute;left:16px;top:16px;font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent);padding:5px 10px;border-radius:999px}
+.feature-body{padding:36px;display:flex;flex-direction:column;gap:16px;justify-content:center;min-width:0}
+.feature-body h3{margin:0;font-family:var(--f-display);font-weight:800;font-size:clamp(28px,3.4vw,40px);line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
+.feature-body p{margin:0;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.meta span{font-family:var(--f-mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border-radius:12px;font-weight:600;font-size:15px;transition:background .2s, border-color .2s, transform .2s}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:#9DB9FF}
+.btn-ghost{border:1px solid var(--line-2);color:var(--fg)}
+.btn-ghost:hover{border-color:var(--accent)}
+.btn svg{width:16px;height:16px}
+
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-bottom:56px}
+.card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;transition:border-color .25s, transform .25s var(--ease)}
+.card:hover{border-color:var(--line-2);transform:translateY(-3px)}
+.card-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px}
+.card-body h4{margin:0;font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:-.01em}
+.card-body p{margin:0;font-size:13px;color:var(--muted);font-family:var(--f-mono)}
+.card.add{border-style:dashed;background:transparent;justify-content:center;padding:28px;gap:10px;min-height:220px}
+.card.add:hover{transform:none}
+.card.add h4{margin:0;font-family:var(--f-display);font-size:18px}
+.card.add p{margin:0;color:var(--muted);font-size:14px}
+.plus{width:36px;height:36px;border-radius:10px;border:1px solid var(--line-2);display:grid;place-items:center;color:var(--accent);font-size:20px}
+.foot{border-top:1px solid var(--line);padding-block:24px 40px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:13px;color:var(--muted)}
+
+.hub-in > *{animation:rise .9s var(--ease) both}
+.hub-in > *:nth-child(2){animation-delay:.08s}
+.hub-in > *:nth-child(3){animation-delay:.16s}
+.hub-in > *:nth-child(4){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;padding-block:16px 40px}
+  .hero-visual{order:-1;aspect-ratio:auto;height:300px;min-height:0}
+  .feature{grid-template-columns:1fr}
+  .feature-body{padding:24px}
+  .grid{grid-template-columns:1fr}
+}
+@media (min-width:861px) and (max-width:1040px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Deck */
+#deck{position:fixed;inset:0;z-index:3;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--s,.5));transform-origin:center;overflow:hidden}
+.bar{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px));
+  background:linear-gradient(180deg,rgba(8,12,21,.85),rgba(8,12,21,0));transition:opacity .4s ease}
+.bar-l,.bar-r{display:flex;align-items:center;gap:6px}
+.bar-title{font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ib{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;font-size:13px;color:var(--fg);border:1px solid transparent;transition:background .2s,border-color .2s}
+.ib:hover{background:var(--surface);border-color:var(--line)}
+.ib[aria-pressed="true"]{border-color:var(--line-2);background:var(--surface)}
+.ib svg{width:16px;height:16px}
+.count{font-family:var(--f-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding:0 8px}
+.count b{color:var(--fg);font-weight:500}
+.progress{position:fixed;left:0;right:0;bottom:0;height:3px;z-index:5;background:rgba(34,48,76,.6)}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ice));transition:width .6s var(--ease)}
+.notes{position:fixed;z-index:6;left:50%;bottom:calc(20px + env(safe-area-inset-bottom, 0px));transform:translate(-50%,12px);width:min(860px,calc(100% - 32px));
+  background:rgba(17,26,42,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:18px 22px;
+  font-size:15px;line-height:1.6;color:var(--fg);opacity:0;pointer-events:none;transition:opacity .3s, transform .3s var(--ease);max-height:40vh;overflow:auto}
+.notes.open{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.notes small{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+body.idle .bar{opacity:0}
+body.idle #deck{cursor:none}
+
+/* Slides (stage pixels, 1920 x 1080) */
+.slide{position:absolute;inset:0;padding:120px 140px;display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transition:opacity .5s ease, visibility 0s .5s}
+.slide.is-active{opacity:1;visibility:visible;transition:opacity .5s ease}
+.slide .r{opacity:0;transform:translateY(28px);filter:blur(8px);transition:opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease);transition-delay:calc(var(--i,0) * 90ms + 180ms)}
+.slide.is-active .r{opacity:1;transform:none;filter:none}
+.col{width:920px;display:flex;flex-direction:column;gap:28px}
+.eyebrow{margin:0;font-family:var(--f-mono);font-size:24px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.s-cover h1{margin:0;font-family:var(--f-display);font-weight:800;font-size:156px;line-height:.96;letter-spacing:-.045em}
+.s-cover h1 span{color:var(--muted)}
+.lead{margin:0;font-size:40px;line-height:1.35;color:var(--muted)}
+.rule{width:140px;height:2px;background:linear-gradient(90deg,var(--accent),rgba(136,170,255,0))}
+.byline{margin:0;font-family:var(--f-mono);font-size:26px;color:var(--fg);display:flex;flex-direction:column;gap:10px}
+.byline span{color:var(--muted)}
+.p-num{margin:0;font-family:var(--f-display);font-weight:800;font-size:150px;line-height:.88;letter-spacing:-.03em;color:transparent;-webkit-text-stroke:2px var(--accent)}
+.s-p h2{margin:0;font-family:var(--f-display);font-weight:700;font-size:78px;line-height:1.04;letter-spacing:-.03em;text-wrap:balance}
+.p-list{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column}
+.p-list li{position:relative;font-size:34px;line-height:1.4;color:var(--muted);padding:22px 0 22px 44px;border-top:1px solid var(--line)}
+.p-list li:last-child{border-bottom:1px solid var(--line)}
+.p-list li::before{content:"";position:absolute;left:0;top:45px;width:18px;height:2px;background:var(--accent)}
+.p-list b{color:var(--fg);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.chips span{font-family:var(--f-mono);font-size:22px;color:var(--ice);border:1px solid var(--line-2);background:rgba(22,32,54,.8);padding:6px 16px;border-radius:999px}
+.seven{position:absolute;top:78px;left:140px;display:flex;align-items:center;gap:10px}
+.seven i{font-style:normal;font-family:var(--f-mono);font-size:20px;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);color:var(--dim)}
+.seven i.mine{color:var(--muted);border-color:var(--line-2)}
+.seven i.now{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seven em{font-style:normal;font-family:var(--f-mono);font-size:20px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-left:18px}
+.s-fin h1{margin:0;font-family:var(--f-display);font-weight:800;font-size:190px;line-height:.9;letter-spacing:-.05em}
+.recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+.recap div{display:flex;align-items:baseline;gap:20px;padding:24px 0;border-bottom:1px solid var(--line)}
+.recap b{font-family:var(--f-mono);font-weight:500;font-size:26px;color:var(--accent)}
+.recap span{font-size:36px;color:var(--fg)}
+
+/* Library (Phase A) */
+.lib-head{flex-wrap:wrap;align-items:center}
+.lib-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn.sm{padding:8px 14px;font-size:14px;border-radius:10px}
+.sync{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-right:6px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.sync[data-s="folder"]::before{background:var(--ice)}
+.sync[data-s="saving"]::before{background:var(--accent);animation:pulse 1s ease-in-out infinite}
+.sync[data-s="local"]::before,.sync[data-s="unsupported"]::before{background:var(--muted)}
+.sync[data-s="needs"]{color:var(--fg)}
+.sync[data-s="needs"]::before{background:transparent;border:2px solid var(--accent);width:6px;height:6px}
+.sync[data-s="error"]{color:var(--fg)}
+.sync[data-s="error"]::before{background:transparent;border:2px solid var(--fg);width:6px;height:6px}
+@keyframes pulse{50%{opacity:.3}}
+.mini{position:relative;aspect-ratio:16/10;max-width:100%;padding:22px 24px;display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:hidden;border-bottom:1px solid var(--line)}
+.mini span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;min-height:1em}
+.mini b{font-size:24px;line-height:1.1;font-weight:700;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.mini i{width:40px;height:2px;margin-top:6px}
+.card-acts{display:flex;align-items:center;gap:2px;margin-top:6px}
+.card-acts .sp{flex:1}
+.soon{font-family:var(--f-mono);font-size:11px;color:var(--dim);letter-spacing:.04em}
+.icb{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--muted);transition:background .2s,color .2s}
+.icb:hover{background:var(--surface-2);color:var(--fg)}
+.icb svg{width:16px;height:16px}
+.card.ucard:hover{transform:none}
+button.card.add{cursor:pointer;align-items:flex-start}
+button.card.add:hover{border-color:var(--accent)}
+.badge{font-family:var(--f-mono);font-size:11px;color:var(--ice)}
+#dlg{position:fixed;inset:0;z-index:30;background:rgba(5,8,14,.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px}
+.panel{width:min(540px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--line-2);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:18px}
+.panel h3{margin:0;font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:-.01em}
+.panel p{margin:0;color:var(--muted)}
+.panel form{display:flex;flex-direction:column;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.legend{font-size:13px;color:var(--muted)}
+.field input,.field select,.panel textarea{font:inherit;font-size:15px;color:var(--fg);background:var(--bg-2);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+.field input:focus,.field select:focus,.panel textarea:focus{outline:none;border-color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.theme-opt{position:relative;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.theme-opt input{position:absolute;opacity:0;pointer-events:none}
+.theme-opt .sw{display:block;border-radius:9px;border:1px solid var(--line-2)}
+.theme-opt input:checked + .sw{outline:2px solid var(--accent);outline-offset:2px}
+.theme-opt input:focus-visible + .sw{outline:2px solid var(--accent);outline-offset:2px}
+.sw b{font-size:20px;font-weight:700}
+.sw i{width:24px;height:2px}
+.theme-opt .nm{font-size:13px;color:var(--fg)}
+.panel .actions{justify-content:flex-end}
+.panel textarea{min-height:200px;font-family:var(--f-mono);font-size:12px;resize:vertical}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translate(-50%,10px);z-index:40;background:var(--surface-2);border:1px solid var(--line-2);color:var(--fg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100% - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:560px){.row2{grid-template-columns:1fr}.lib-tools{width:100%}}
+
+@media (prefers-reduced-motion: reduce){
+  .sync::before{animation:none}
+  .slide .r{transform:none;filter:none;transition:opacity .3s ease}
+  .hub-in > *{animation:none}
+  .thumb img,.card{transition:none}
+}
+
+/* ================= Your slides (deck format v1, drawn by slide-render.js) =================
+   A 1920x1080 page. Colors and fonts come from the deck theme as --t-* variables. */
+.u-box{position:relative;overflow:hidden;border-radius:6px;flex:none}
+.us{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--t-bg);color:var(--t-fg);font-family:var(--t-fb)}
+.us .u-flow{position:absolute;inset:0;padding:120px 140px;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.us.u-center .u-flow{align-items:center;text-align:center}
+.us .u-eb{margin:0;font-family:var(--f-mono);font-size:26px;letter-spacing:.18em;text-transform:uppercase;color:var(--t-accent)}
+.us .u-h1{margin:0;font-family:var(--t-fd);font-weight:800;font-size:150px;line-height:.96;letter-spacing:-.045em;max-width:1400px;overflow-wrap:break-word}
+.us .u-statement{font-size:128px;max-width:1500px}
+.us .u-end{font-size:190px}
+.us .u-h2{margin:0;font-family:var(--t-fd);font-weight:700;font-size:84px;line-height:1.04;letter-spacing:-.03em;max-width:1400px}
+.us .u-lead{margin:0;font-size:40px;line-height:1.35;color:var(--t-muted);max-width:1300px}
+.us .u-rule{width:140px;height:3px;background:var(--t-accent)}
+.us .u-pts{list-style:none;margin:6px 0 0;padding:0;max-width:1300px}
+.us .u-pt{position:relative;font-size:38px;line-height:1.4;color:var(--t-muted);padding:22px 0 22px 46px;border-top:1px solid color-mix(in srgb, var(--t-muted) 28%, transparent)}
+.us .u-pt:last-child{border-bottom:1px solid color-mix(in srgb, var(--t-muted) 28%, transparent)}
+.us .u-pt::before{content:"";position:absolute;left:0;top:46px;width:18px;height:3px;background:var(--t-accent)}
+/* Full themes (themes.js): background wash, frame, card around the text, footer, gradient title.
+   Sizes in cqw scale with the 1920 px slide. The Classic themes have none of this. */
+.us.u-look{container-type:inline-size}
+.us .u-wash{position:absolute;inset:0;background:var(--t-mesh);pointer-events:none}
+.us .u-frame{position:absolute;inset:var(--t-inset);border:var(--t-frame);border-radius:var(--t-frame-r);pointer-events:none}
+.us .u-foot{position:absolute;left:6.5cqw;right:6.5cqw;bottom:var(--t-foot-b);display:flex;justify-content:space-between;gap:2cqw;font-family:var(--f-mono);font-size:1.05cqw;letter-spacing:.04em;color:var(--t-muted);pointer-events:none}
+.us.u-look .u-h1,.us.u-look .u-h2{font-weight:var(--t-fw);letter-spacing:var(--t-ls)}
+.us.u-card .u-flow{inset:auto;left:6.5cqw;top:50%;transform:translateY(-50%);box-sizing:border-box;width:fit-content;max-width:74cqw;min-width:30cqw;padding:var(--t-pad);background:var(--t-card);border:var(--t-card-line);border-radius:var(--t-card-r);box-shadow:var(--t-card-sh);-webkit-backdrop-filter:var(--t-card-blur);backdrop-filter:var(--t-card-blur)}
+.us.u-card.u-center .u-flow{left:50%;transform:translate(-50%,-50%)}
+/* With a 3D object or any item on the right half of the slide, text keeps to the left so the two sit side by side. */
+.us.u-look.u-has3d:not(.u-center) .u-flow > *{max-width:54cqw}
+.us.u-card.u-has3d:not(.u-center) .u-flow{max-width:55cqw}
+.us.u-look.u-has3d:not(.u-center) .u-h1{font-size:6.2cqw}
+.us.u-card .u-flow:empty{display:none}
+.us.u-grad .u-h1,.us.u-grad .u-h2{background:var(--t-title);-webkit-background-clip:text;background-clip:text;color:transparent;caret-color:var(--t-fg);padding-bottom:.1em;margin-bottom:-.1em}
+/* A title text effect splits the title into words or letters that move on their own, and the browser
+   no longer paints the title's gradient through them, so each piece carries the gradient itself. */
+.us.u-grad :is(.u-h1,.u-h2) :is(.m-w,.m-ch,.m-in,.m-bw>:first-child):not(:has(*)):not(.m-code){background:var(--t-title);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* ...and the title itself stops painting it while split: otherwise the browser paints a slice of the
+   letters a second time (a small dash above the first letter, or a cropped ghost while letters move). */
+.us.u-grad :is(.u-h1,.u-h2):has(.m-w,.m-bw){background:none}
+.us .u-item{position:absolute;box-sizing:border-box}
+.us .u-text{white-space:pre-wrap;line-height:1.25;overflow-wrap:break-word}
+.us .u-f-display{font-family:var(--t-fd)}
+.us .u-f-body{font-family:var(--t-fb)}
+.us .u-f-mono{font-family:var(--f-mono)}
+/* Code blocks (code.js): colors are the theme's roles and mixes of them, no fixed colors. */
+.us .u-code{display:flex;flex-direction:column;overflow:hidden;font-family:var(--f-mono);line-height:1.55;color:var(--t-fg)}
+.us .u-code-window{background:var(--t-surface);border:2px solid color-mix(in srgb,var(--t-fg) 12%,transparent);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+.us .u-code-bar{display:flex;align-items:center;gap:12px;padding:20px 26px 6px;font-size:22px;line-height:1;color:var(--t-muted);flex:none}
+.us .u-code-bar i{width:15px;height:15px;border-radius:50%;background:color-mix(in srgb,var(--t-muted) 55%,transparent)}
+.us .u-code-bar span{margin-left:auto;letter-spacing:.08em;text-transform:uppercase}
+.us .u-code-body{margin:0;padding:.7em 1.1em .9em;flex:1;min-height:0;overflow:hidden;font:inherit;white-space:pre;tab-size:4}
+.us .u-code-plain .u-code-body{padding:0}
+.us .u-cl{display:block;border-radius:.25em;padding-right:.4em}
+.us .u-cl.hl{background:color-mix(in srgb,var(--t-accent) 16%,transparent);box-shadow:inset .22em 0 0 var(--t-accent)}
+.us .u-cl .ln{display:inline-block;min-width:2.2em;padding-right:1em;text-align:right;color:var(--t-muted);opacity:.6;user-select:none}
+.us .tk-k{color:var(--t-accent);font-weight:600}
+.us .tk-s{color:color-mix(in srgb,var(--t-accent) 45%,var(--t-fg))}
+.us .tk-c{color:var(--t-muted);font-style:italic}
+.us .tk-n{color:color-mix(in srgb,var(--t-accent) 70%,var(--t-fg))}
+.us .tk-f{color:var(--t-fg);font-weight:600}
+.us .tk-y{color:color-mix(in srgb,var(--t-accent) 55%,var(--t-muted))}
+.us .tk-t{color:var(--t-accent)}
+.us .tk-a{color:color-mix(in srgb,var(--t-accent) 60%,var(--t-muted))}
+.us .tk-p{color:var(--t-muted)}
+/* Charts (chart.js). Drawn finished everywhere; while presenting they draw themselves each time the
+   slide opens: bars grow from the zero line, the line runs, donut slices fill, values fade in. */
+.us .u-chart svg{display:block;width:100%;height:100%;overflow:visible}
+#stage .slide.is-active .ch-bar{transform-box:fill-box;transform-origin:50% 100%;animation:ch-grow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.25s + var(--i) * 90ms)}
+#stage .slide.is-active .ch-bar.neg{transform-origin:50% 0}
+#stage .slide.is-active .ch-line{stroke-dasharray:1;animation:ch-run 1.3s cubic-bezier(.4,.1,.2,1) .25s both}
+#stage .slide.is-active .ch-area{animation:ch-fade .8s ease .9s both}
+#stage .slide.is-active .ch-slice{animation:ch-fill .8s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(.25s + var(--i) * 160ms)}
+#stage .slide.is-active .ch-val{animation:ch-fade .5s ease both;animation-delay:calc(.75s + var(--i) * 90ms)}
+@keyframes ch-grow{from{transform:scaleY(0)}}
+@keyframes ch-run{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ch-fill{from{stroke-dasharray:0 100}}
+@keyframes ch-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#stage .slide.is-active .u-chart *{animation:none!important}}
+.us .u-obj{border-radius:50%;display:grid;place-items:center;border:2px dashed color-mix(in srgb, var(--t-accent) 50%, transparent);color:var(--t-muted);font-family:var(--f-mono);font-size:24px}
+/* Empty fields show a faint hint while editing only. ::after, so the cursor sits before the hint. */
+.us .u-ph::after{content:attr(data-ph);opacity:.3;pointer-events:none}
+/* Editable template text (B3): a soft outline on hover, the accent outline while typing.
+   Sizes are in slide pixels (the slide is scaled down on the canvas). */
+.us.u-editing [data-f]{cursor:text;min-height:1.2em;border-radius:6px;outline:5px solid transparent;outline-offset:14px;transition:outline-color .15s}
+.us.u-editing [data-f]:hover{outline-color:color-mix(in srgb, var(--t-accent) 35%, transparent)}
+.us.u-editing [data-f].is-editing{outline-color:var(--t-accent);caret-color:var(--t-accent)}
+.us.u-editing [data-f].is-editing:focus{outline-style:solid}
+.ed-canvas .u-box .us{pointer-events:auto}
+.ed-hint{position:absolute;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.ed-hint kbd{font-size:11px;padding:1px 5px;margin-right:4px}
+
+/* ================= Editor (Canva style) ================= */
+body.editor-mode{overflow:hidden}
+/* Rows: top bar, slide, notes (no height while closed), slide strip. Each part has its own row, so a
+   closed notes panel never leaves an empty band under the strip. */
+#editor{position:fixed;inset:0;z-index:4;display:grid;grid-template-columns:64px auto minmax(0,1fr);grid-template-rows:56px minmax(0,1fr) auto 132px;background:var(--bg)}
+#editor .ed-canvas{grid-column:3;grid-row:2}
+#editor[hidden]{display:none!important}
+.ed-top{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg-2)}
+.ed-title{font-family:var(--f-display);font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ed-saved{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.ed-saved::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ice)}
+.ed-saved[data-s="saving"]::before{background:var(--accent);animation:pulse 1s ease-in-out infinite}
+.ed-top .grow{flex:1}
+.ed-top .ib[disabled]{opacity:.35;cursor:default}
+.ed-top .ib[disabled]:hover{background:none;border-color:transparent}
+.ed-rail{grid-row:2/5;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-right:1px solid var(--line);background:var(--bg-2)}
+.ed-rail button{width:54px;padding:9px 0 7px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:var(--muted);transition:background .2s,color .2s}
+.ed-rail button svg{width:20px;height:20px}
+.ed-rail button:hover{color:var(--fg)}
+.ed-rail button[aria-pressed="true"]{background:var(--surface-2);color:var(--fg)}
+.ed-rail button[disabled]{opacity:.35;cursor:default}
+.ed-fly{grid-row:2/5;width:0;overflow:hidden;background:var(--bg-2);border-right:1px solid transparent;transition:width .22s var(--ease)}
+.ed-fly.open{width:288px;border-right-color:var(--line)}
+.ed-fly-in{width:288px;height:100%;overflow:auto;padding:16px}
+.ed-fly h4{margin:0 0 12px;font-family:var(--f-mono);font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ed-fly p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.5}
+.ed-lays{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.ed-lay{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;font-size:12px;color:var(--muted)}
+.ed-lay .u-box{border:1px solid var(--line-2);border-radius:6px}
+.ed-lay[aria-pressed="true"]{color:var(--fg)}
+.ed-lay[aria-pressed="true"] .u-box{outline:2px solid var(--accent);outline-offset:1px}
+/* The canvas scrolls when zoomed in. Flex + margin:auto keeps the slide centered when it fits,
+   and lets every edge be scrolled to when it does not. */
+.ed-canvas{position:relative;display:flex;overflow:auto;padding:28px;min-width:0;min-height:0;background:radial-gradient(60% 60% at 50% 40%, #0f1830, var(--bg))}
+.ed-canvas > .u-box{margin:auto;flex:none}
+.ed-zoom{flex:none;display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;margin-right:8px}
+.ed-zoom button{height:30px;min-width:30px;padding:0 9px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ed-zoom button:hover{background:var(--surface);color:var(--fg)}
+.ed-zoom #ed-zoom-v{min-width:84px;font-family:var(--f-mono);font-size:12px;border-left:1px solid var(--line-2);border-right:1px solid var(--line-2)}
+.ed-canvas .u-box{box-shadow:0 18px 60px rgba(0,0,0,.45), 0 0 0 1px var(--line)}
+.ed-notes{grid-column:3;grid-row:3;border-top:1px solid var(--line);background:var(--bg-2);padding:10px 16px}
+.ed-notes[hidden]{display:none}
+.ed-notes label{display:block;font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+.ed-notes textarea{width:100%;height:84px;resize:vertical;font:inherit;font-size:14px;line-height:1.5;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
+.ed-notes textarea:focus{outline:none;border-color:var(--accent)}
+.ed-strip{grid-column:3;grid-row:4;display:flex;align-items:center;gap:14px;padding:0 18px 0 30px;border-top:1px solid var(--line);background:var(--bg-2);overflow-x:auto;overflow-y:hidden}
+.ed-th{position:relative;flex:none;padding:3px;border-radius:9px;border:2px solid transparent;cursor:pointer;background:none}
+.ed-th[aria-current="true"]{border-color:var(--accent)}
+.ed-th .n{position:absolute;left:-18px;top:6px;font-family:var(--f-mono);font-size:11px;color:var(--dim)}
+.ed-th[aria-current="true"] .n{color:var(--accent)}
+.ed-th .acts{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.ed-th:hover .acts,.ed-th:focus-within .acts{opacity:1}
+.ed-th .acts span{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:rgba(8,12,21,.85);border:1px solid var(--line-2);color:var(--fg)}
+.ed-th .acts svg{width:13px;height:13px}
+.ed-th.drag{opacity:.4}
+.ed-th.drop-before::before,.ed-th.drop-after::after{content:"";position:absolute;top:4px;bottom:4px;width:3px;border-radius:2px;background:var(--accent)}
+.ed-th.drop-before::before{left:-10px}
+.ed-th.drop-after::after{right:-10px}
+.ed-add{flex:none;width:96px;height:56px;border:1px dashed var(--line-2);border-radius:8px;color:var(--muted);font-size:20px}
+.ed-add:hover{border-color:var(--accent);color:var(--fg)}
+.ed-strip .grow{flex:1;min-width:12px}
+.ed-strip .btn{flex:none}
+/* Zoom and Notes stay at the right edge of the strip, even when the slides scroll under them (found at 1366 px wide). */
+.ed-tail{position:sticky;right:-18px;margin-right:-18px;flex:none;display:flex;align-items:center;align-self:stretch;padding:0 18px 0 14px;background:var(--bg-2);box-shadow:-14px 0 14px -6px var(--bg-2);z-index:2}
+
+/* ---- Editor: Theme panel (B4) ---- */
+.ed-fly h4 + .ed-presets,.ed-fly h4 + .ed-field{margin-top:0}
+.ed-fly h4:not(:first-child){margin-top:20px}
+.ed-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ed-preset{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);text-align:left}
+.ed-preset[aria-pressed="true"]{color:var(--fg)}
+.ed-preset[aria-pressed="true"] .tg-pv{outline:2px solid var(--accent);outline-offset:2px}
+/* The theme pictures, in the Theme panel and the New deck dialog (theme-gallery.js). */
+.tg-pv{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;aspect-ratio:4/3;padding:9px;border-radius:9px;border:1px solid var(--line-2);overflow:hidden;container-type:inline-size;box-sizing:border-box}
+.tg-pv .tg-w{position:absolute;inset:0}
+.tg-pv b{position:relative;font-size:18px;line-height:1}
+.tg-pv i{position:relative;display:block;width:22px;height:2px}
+.tg-pv img{position:absolute;right:-2%;top:50%;transform:translateY(-50%);width:66%;height:auto;pointer-events:none}
+.tg-pv img:not([src]){visibility:hidden}
+.tg-n{display:flex;flex-direction:column;gap:1px;font-size:12px;color:var(--fg)}
+.tg-n small{font-size:10.5px;color:var(--muted)}
+.tg-h{grid-column:1/-1;margin:12px 0 6px;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tg-h:first-child{margin-top:0}
+.tg-filter{display:flex;gap:2px;margin-bottom:12px;padding:2px;border:1px solid var(--line-2);border-radius:9px}
+.tg-filter button{flex:1;height:28px;font-size:12px;color:var(--muted);border-radius:7px}
+.tg-filter button[aria-pressed="true"]{background:var(--surface-2);color:var(--fg)}
+.themes.tg-scroll{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-height:min(340px,42vh);overflow:auto;padding:4px 6px 4px 4px}
+.themes.tg-scroll .tg-pv{border:0}
+@media (max-width:560px){.themes.tg-scroll{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ed-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px;color:var(--muted)}
+.ed-field select{font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;min-width:150px}
+.ed-field select:focus{outline:none;border-color:var(--accent)}
+.ed-role{margin:12px 0}
+.ed-role-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-size:13px;color:var(--fg)}
+.ed-role-h code{font-family:var(--f-mono);font-size:11px;color:var(--dim)}
+.ed-sw{display:flex;flex-wrap:wrap;gap:7px}
+.ed-sw button,.ed-cust{width:24px;height:24px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);padding:0;cursor:pointer}
+.ed-sw button[aria-pressed="true"],.ed-cust[aria-pressed="true"]{border-color:var(--fg)}
+.ed-cust{position:relative;display:inline-block;background:var(--c, conic-gradient(#88AAFF,#7FC4C9,#AEDDE8,#9CC5A8,#D8C9A8,#A9A2E8,#88AAFF))}
+.ed-cust::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:#0A1222;text-shadow:0 0 3px rgba(255,255,255,.6)}
+.ed-cust input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.ed-issues{margin-top:16px;padding:10px 12px;border-radius:10px;background:rgba(174,221,232,.07);border:1px solid rgba(174,221,232,.25);font-size:12px;line-height:1.5}
+.ed-issues p{margin:0 0 6px;color:var(--ice)}
+.ed-issues p:last-child{margin-bottom:0}
+.ed-issues b{color:var(--fg);font-weight:600}
+.ed-issues .ok{color:var(--ice)}
+.ed-issues .ok::before{content:"✓ ";font-weight:700}
+.ed-issues .keep{color:var(--muted)}
+
+/* ---- Editor: free text boxes and shapes (B5) ---- */
+.us.u-editing .u-item{cursor:move}
+.us.u-editing .u-item:hover{outline:4px dashed color-mix(in srgb, var(--t-accent) 45%, transparent);outline-offset:6px}
+.us.u-editing .u-text.is-editing{cursor:text;outline:5px solid var(--t-accent);outline-offset:10px;caret-color:var(--t-accent)}
+#ed-sel{position:absolute;z-index:2;box-sizing:border-box;border:1.5px solid var(--accent);cursor:move;touch-action:none}
+#ed-sel.typing{pointer-events:none;border-style:dashed}
+/* Drag to turn: the middle of a selected 3D object (the band near the edge still moves it). */
+#ed-sel .ed-turnz{position:absolute;inset:max(14px,22%);cursor:grab}
+#ed-canvas.ed-turning,#ed-canvas.ed-turning *{cursor:grabbing!important}
+#ed-sel.typing span{display:none}
+#ed-sel span{position:absolute;width:11px;height:11px;margin:-6px 0 0 -6px;background:#fff;border:1.5px solid var(--accent);border-radius:3px;box-sizing:border-box}
+#ed-sel .h-nw{left:0;top:0;cursor:nwse-resize}
+#ed-sel .h-n{left:50%;top:0;cursor:ns-resize}
+#ed-sel .h-ne{left:100%;top:0;cursor:nesw-resize}
+#ed-sel .h-e{left:100%;top:50%;cursor:ew-resize}
+#ed-sel .h-se{left:100%;top:100%;cursor:nwse-resize}
+#ed-sel .h-s{left:50%;top:100%;cursor:ns-resize}
+#ed-sel .h-sw{left:0;top:100%;cursor:nesw-resize}
+#ed-sel .h-w{left:0;top:50%;cursor:ew-resize}
+/* Rotate handle: a round button under the item (it turns with the frame). */
+#ed-sel .h-rot{left:50%;top:calc(100% + 22px);width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;display:grid;place-items:center;color:var(--accent);cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#ed-sel .h-rot:active{cursor:grabbing}
+#ed-sel .h-rot svg{width:12px;height:12px}
+#ed-sel.locked{cursor:default}
+/* Distance labels while dragging. */
+.ed-measure{position:absolute;z-index:2;background:var(--accent);pointer-events:none}
+.ed-measure.h{height:1px}
+.ed-measure.v{width:1px}
+.ed-mtag{position:absolute;z-index:3;transform:translate(-50%,-50%);padding:1px 5px;border-radius:5px;background:var(--accent);color:var(--bg);font-family:var(--f-mono);font-size:10px;font-weight:600;pointer-events:none;white-space:nowrap}
+/* Right-click menu: the same surface and lines as the floating toolbar. */
+#ed-menu{position:fixed;z-index:60;min-width:228px;padding:5px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;box-shadow:0 14px 40px rgba(0,0,0,.5);font-size:13px}
+#ed-menu .mi{display:flex;align-items:center;gap:12px;width:100%;height:30px;padding:0 10px;border-radius:7px;color:var(--fg);text-align:left}
+#ed-menu .mi:hover, #ed-menu .mi:focus-visible, #ed-menu .ic:hover, #ed-menu .ic:focus-visible{background:var(--surface);outline:none}
+#ed-menu button[disabled]{opacity:.4;pointer-events:none}
+#ed-menu .k{margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+#ed-menu .sep{height:1px;margin:4px 6px;background:var(--line-2)}
+#ed-menu .cap{padding:4px 10px 2px;font-size:11px;color:var(--muted)}
+#ed-menu .row{display:flex;gap:2px;padding:2px 6px 4px}
+#ed-menu .ic{width:32px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+#ed-menu .ic:hover{color:var(--fg)}
+#ed-menu .ic svg{width:16px;height:16px}
+#ed-angle{position:absolute;z-index:5;padding:3px 7px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--fg);font-family:var(--f-mono);font-size:11px;pointer-events:none;white-space:nowrap}
+.ed-guide{position:absolute;z-index:2;background:var(--ice);pointer-events:none;opacity:.9}
+.ed-guide.x{width:1px}
+.ed-guide.y{height:1px}
+.ed-tools{position:absolute;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:2px;max-width:calc(100% - 12px);padding:4px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:12px}
+.ed-tools button{height:30px;min-width:30px;padding:0 8px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.ed-tools button:hover{background:var(--surface);color:var(--fg)}
+.ed-tools button[aria-pressed="true"]{background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ed-tools button svg{width:16px;height:16px}
+.ed-tools .seg,.ed-tools .num{display:inline-flex;align-items:center;gap:1px}
+.ed-tools .d{width:1px;height:22px;background:var(--line-2);margin:0 4px}
+.ed-tools .dot{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.ed-tools input[type="number"]{width:52px;height:28px;font:inherit;font-size:12px;text-align:center;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:7px;-moz-appearance:textfield}
+.ed-tools input[type="number"]::-webkit-inner-spin-button{display:none}
+.ed-tools .lbl{padding:0 6px;color:var(--muted)}
+.ed-adds{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.ed-adds .btn{justify-content:flex-start}
+.ed-shapes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ed-shapes button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 10px;border:1px solid var(--line-2);border-radius:10px;font-size:12px;color:var(--muted)}
+.ed-shapes button:hover{border-color:var(--accent);color:var(--fg)}
+.ed-shapes i{display:block;width:48px;height:34px;background:var(--accent);opacity:.85}
+.ed-shapes svg{display:block;opacity:.85}
+/* Shapes drawn as SVG (shapes.js): the box is only a frame for the drawing. */
+.us .u-shape-svg{background:none!important;border-radius:0!important;overflow:visible}
+
+/* ================= Dev gallery of 3D objects (gallery.html, not in the build) ================= */
+#gal-gl{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.gal-top{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;padding:28px max(24px, 4vw) 12px}
+.gal-top h1{margin:0 0 6px;font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:-.02em}
+.gal-top p{margin:0;color:var(--muted);max-width:60ch}
+.gal-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;font-size:13px;color:var(--muted)}
+.gal-ctl select{font:inherit;color:var(--fg);background:var(--bg-2);border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;margin-left:6px}
+.gal-cols{display:flex;gap:7px}
+.gal-cols button{width:24px;height:24px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.gal-cols button[aria-pressed="true"]{border-color:var(--fg)}
+.gal-grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;padding:12px max(24px, 4vw) 48px}
+.gal-card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(17,26,42,.35)}
+.gal-view{aspect-ratio:1/1}
+.gal-meta{padding:12px 16px 16px;border-top:1px solid var(--line);background:var(--surface)}
+.gal-meta h2{margin:0 0 4px;font-family:var(--f-display);font-weight:700;font-size:17px}
+.gal-meta p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--muted)}
+.gal-meta span{font-family:var(--f-mono);font-size:11px;color:var(--dim)}
+.gal-meta span b{color:var(--ice);font-weight:500}
+body.gal-light{background:#F4F5F2;color:#15202E}
+body.gal-light .gal-card{background:rgba(255,255,255,.5);border-color:#D9DEE6}
+body.gal-light .gal-meta{background:#FFFFFF;border-color:#D9DEE6}
+body.gal-light .gal-meta h2,body.gal-light .gal-top h1{color:#15202E}
+body.gal-light .gal-meta p,body.gal-light .gal-top p,body.gal-light .gal-ctl{color:#5A6676}
+body.gal-light .backdrop{display:none}
+
+/* ---- 3D objects on slides (Phase C) ---- */
+.us .u-obj.has-still{border:0;border-radius:0;display:block}
+/* Images and GIFs (assets.js). The corners round the picture itself. */
+.us .u-img{overflow:hidden}
+.us .u-img img{display:block;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.us .u-img-missing{display:grid;place-items:center;border:3px dashed color-mix(in srgb, var(--t-muted) 50%, transparent);color:var(--t-muted);font-family:var(--f-mono);font-size:26px}
+.ed-imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ed-imgs button{aspect-ratio:1;border-radius:8px;overflow:hidden;border:1px solid var(--line-2);background:var(--surface);padding:0}
+.ed-imgs button:hover{border-color:var(--accent)}
+.ed-imgs img{width:100%;height:100%;object-fit:cover;display:block}
+.ed-canvas.drop-on{outline:3px dashed var(--accent);outline-offset:-12px}
+.us .u-obj img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+.us .u-obj.is-playing img{opacity:0}
+.ed-objs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ed-obj{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 6px 10px;border:1px solid var(--line-2);border-radius:10px;font-size:12px;color:var(--muted);background:var(--bg)}
+.ed-obj:hover{border-color:var(--accent);color:var(--fg)}
+.ed-obj img{width:100%;aspect-ratio:1/1;object-fit:contain;display:block}
+.ed-obj .ph{width:100%;aspect-ratio:1/1;display:grid;place-items:center;font-family:var(--f-mono);color:var(--dim)}
+.ed-obj b{font-weight:500}
+.ed-tools select{height:30px;font:inherit;font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:7px;padding:0 6px;max-width:150px}
+.ed-tools button.play{gap:6px;color:var(--fg);background:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+.ed-tools button.play svg{width:12px;height:12px;color:var(--accent)}
+
+/* ================= Presenting your own decks (Phase D) =================
+   The 3D canvas sits above the slides so live objects show on top of their boxes; it is
+   transparent everywhere else and never catches clicks. Text and items reveal like the
+   built-in deck: a short rise and fade, one after another. */
+body.user-deck #gl{z-index:4}
+.slide-user{padding:0}
+.slide-user .us .u-flow > *{opacity:0;transform:translateY(28px);filter:blur(8px);transition:opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease)}
+.slide-user .us .u-flow > *:nth-child(1){transition-delay:.18s}
+.slide-user .us .u-flow > *:nth-child(2){transition-delay:.27s}
+.slide-user .us .u-flow > *:nth-child(3){transition-delay:.36s}
+.slide-user .us .u-flow > *:nth-child(n+4){transition-delay:.45s}
+.slide-user .us .u-pt{opacity:0;transform:translateX(-14px);transition:opacity .7s var(--ease), transform .7s var(--ease)}
+.slide-user .us .u-pt:nth-child(1){transition-delay:.4s}
+.slide-user .us .u-pt:nth-child(2){transition-delay:.5s}
+.slide-user .us .u-pt:nth-child(3){transition-delay:.6s}
+.slide-user .us .u-pt:nth-child(4){transition-delay:.7s}
+.slide-user .us .u-pt:nth-child(n+5){transition-delay:.8s}
+.slide-user .us .u-item{opacity:0;transition:opacity .9s var(--ease) .35s}
+.slide-user.is-active .us .u-flow > *,.slide-user.is-active .us .u-pt,.slide-user.is-active .us .u-item{opacity:1;transform:none;filter:none}
+/* Motion (motion.js): items and titles with their own effect skip the default reveal. */
+.slide-user .us .u-item.u-anim,.slide-user .us .u-flow > .u-tfx{opacity:1;transform:none;filter:none;transition:none}
+.slide.m-notrans{transition:none!important}
+/* In the editor, a small dot marks items that have motion. */
+.us.u-editing .u-item.u-anim::after{content:"";position:absolute;right:-12px;top:-12px;width:16px;height:16px;border-radius:50%;background:var(--t-accent);box-shadow:0 0 0 4px var(--t-bg);pointer-events:none}
+/* Shown on a click (deck.js): hidden until its turn; in the editor, its number in a corner. */
+#stage .u-item.u-wait{visibility:hidden}
+.us.u-editing .u-item[data-click]::before{content:attr(data-click);position:absolute;left:-18px;top:-18px;min-width:36px;height:36px;padding:0 8px;box-sizing:border-box;border-radius:18px;background:var(--t-accent);color:var(--t-bg);font:700 22px/36px "IBM Plex Sans",sans-serif;text-align:center;box-shadow:0 0 0 4px var(--t-bg);pointer-events:none;z-index:2}
+/* The Motion panel. */
+.ed-mh{margin:14px 0 7px;font-size:12px;font-weight:600;color:var(--fg)}
+.ed-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ed-chips button{height:26px;padding:0 9px;border-radius:7px;font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line-2)}
+.ed-chips button:hover{color:var(--fg);border-color:var(--line-2)}
+.ed-chips button[aria-pressed="true"]{color:#0A1222;background:var(--accent);border-color:var(--accent);font-weight:600}
+.ed-mrow{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0 4px;font-size:12px;color:var(--muted)}
+.ed-mrow label{display:flex;align-items:center;gap:6px}
+.ed-mrow input{width:62px;height:28px;font:inherit;font-size:12px;text-align:center;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:7px}
+.ed-mbtns{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 20px}
+/* View settings of a selected 3D object (Phase 4a), at the top of the 3D panel. */
+.ed-ov{margin:0 0 22px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.ed-ovr{margin-bottom:12px}
+.ed-ovr .h{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+.ed-ovr .h output{font-family:var(--f-mono);color:var(--fg)}
+.ed-ovr input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
+.ed-ovr p{margin:3px 0 0;font-size:11px;line-height:1.4;color:var(--dim)}
+/* My presets (Phase 4d): chips with a small delete button, the name field, Export. */
+.ed-ps{margin-bottom:6px}
+.ed-psc{display:inline-flex}
+.ed-psc button{border-radius:7px 0 0 7px;color:var(--fg)}
+.ed-psc button.x{border-radius:0 7px 7px 0;border-left:0;padding:0 7px;color:var(--muted)}
+.ed-psc button.x.conf{color:var(--fg);background:var(--line-2)}
+.ed-pexp{margin:2px 0 8px;padding:0;border:0;background:none;font:inherit;font-size:11.5px;color:var(--muted);text-decoration:underline;cursor:pointer}
+.ed-pexp:hover{color:var(--fg)}
+.ed-psave{display:flex;gap:6px;margin:4px 0 12px}
+.ed-psave input{flex:1;min-width:0;height:30px;padding:0 9px;font:inherit;font-size:12.5px;color:var(--fg);background:var(--bg);border:1px solid var(--accent);border-radius:7px}
+/* Fine-tune section of the Motion panel (Phase 4c): folded until opened or tuned. */
+.ed-ft{margin:14px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ed-fth{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 12px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--fg);cursor:pointer}
+.ed-fth small{font-weight:400;font-size:11px;color:var(--ice)}
+.ed-ftb{padding:2px 12px 12px}
+.ed-ftb .ed-fts{margin:12px 0 4px;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.ed-ftb .ed-ovr{margin-top:10px}
+.ed-ovr.off{opacity:.45}
+.ed-ov .ed-pth{margin:16px 0 8px;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.ed-chips button:disabled{opacity:.4;cursor:default}
+.ed-ovmk{position:relative;height:0}
+.ed-ovmk i{position:absolute;top:-3px;width:2px;height:6px;border-radius:1px;background:var(--ice)}
+.card-acts .btn.sm{padding:6px 11px;font-size:13px}
+@media (prefers-reduced-motion: reduce){
+  .slide-user .us .u-flow > *,.slide-user .us .u-pt{transform:none;filter:none;transition:opacity .3s ease}
+}
+
+/* ---- D2 polish ---- */
+/* Slides that fill their card (scaled by fitBoxes) */
+.u-fit{width:100%;aspect-ratio:16/9;height:auto;border-radius:0}
+.mini-slide{display:block;cursor:pointer;border-bottom:1px solid var(--line);overflow:hidden}
+.mini-slide .u-fit{transition:transform .8s var(--ease)}
+.ucard:hover .mini-slide .u-fit{transform:scale(1.03)}
+/* Next up for your own decks: the first slide, centered in the 16:10 picture area */
+.thumb.thumb-slide{display:grid;place-items:center;padding:6%}
+.thumb.thumb-slide .u-fit{border-radius:8px;box-shadow:0 14px 40px rgba(0,0,0,.45), 0 0 0 1px var(--line)}
+/* Bug 5: on narrow windows the presenting top bar keeps its icons and drops the labels */
+@media (max-width:640px){
+  .bar .ib .lbl{display:none}
+  .bar .ib{padding:0 9px}
+  .bar-l{min-width:0;flex:1}
+  .bar-r{flex:none}
+  .count{padding:0 4px;white-space:nowrap}
+}
+/* Hidden until fitBoxes has scaled it, so a card never flashes a full-size slide for a frame */
+.u-fit .us{visibility:hidden}
+
+/* ---- Editor: several items selected (Canva style) ---- */
+.ed-msel{position:absolute;z-index:2;box-sizing:border-box;border:1.5px solid var(--accent);border-radius:2px;pointer-events:none}
+#ed-sel.multi{border:1.5px dashed var(--accent);background:transparent}
+#ed-sel.multi.group{border-style:solid}
+.ed-canvas.painting, .ed-canvas.painting .us *{cursor:copy}
+#ed-marquee{position:absolute;z-index:3;border:1px solid var(--accent);background:rgba(136,170,255,.12);border-radius:2px;pointer-events:none}
+
+/* ---- Installed app: the app draws its own title bar (Window Controls Overlay) ----
+   Brave keeps the window buttons on the right; the env() values give the free area of the strip.
+   Hub: seamless (the Orbit and the name float at the top, the hub's own nav is not repeated).
+   Editor: merged (the editor's top bar moves up into the strip). Presenting: the slide keeps the
+   whole window and the bar's buttons stay clear of the window buttons. Used by the desktop app and
+   the Brave app; in a browser tab or the offline file none of this applies. */
+#tb{display:none}
+/* (On only when the page has the wco class: set by main.js when window buttons overlay the page.) */
+html.wco #tb{display:flex;align-items:center;gap:9px;position:fixed;z-index:60;left:env(titlebar-area-x, 0);top:env(titlebar-area-y, 0);
+width:env(titlebar-area-width, 100%);height:env(titlebar-area-height, 33px);padding-left:10px;box-sizing:border-box;
+font-family:var(--f-display);font-weight:800;font-size:13px;letter-spacing:-.01em;color:var(--fg);-webkit-app-region:drag;app-region:drag;user-select:none}
+html.wco #tb .mark{width:20px;height:20px}
+html.wco #tb .mark svg{filter:none}
+html.wco body:has(#loader:not(.done)) #tb{display:none}
+/* Hub: seamless */
+html.wco #hub{padding-top:calc(env(titlebar-area-height, 33px) + 10px)}
+html.wco #hub .nav{display:none}
+/* Dialogs keep clear of the title strip (a tall dialog was hidden under it). */
+html.wco #dlg{padding-top:calc(env(titlebar-area-height, 33px) + 16px)}
+html.wco .panel{max-height:calc(100vh - env(titlebar-area-height, 33px) - 32px)}
+/* Editor: merged */
+html.wco body:has(#editor:not([hidden])) #tb{width:40px}
+html.wco body:has(#editor:not([hidden])) #tb .tb-name{display:none}
+html.wco #editor{grid-template-rows:env(titlebar-area-height, 33px) minmax(0,1fr) auto 132px}
+html.wco #editor .ed-top{padding-left:calc(env(titlebar-area-x, 0px) + 42px);padding-right:calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px);-webkit-app-region:drag;app-region:drag}
+html.wco #editor .ed-top > *{-webkit-app-region:no-drag;app-region:no-drag}
+html.wco #editor .ed-top .grow{-webkit-app-region:drag;app-region:drag}
+html.wco #editor .ed-top .ib, html.wco #editor .ed-top .btn{height:27px}
+/* Presenting */
+html.wco body:has(#deck:not([hidden])) #tb{display:none}
+html.wco .bar{padding-right:calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);-webkit-app-region:drag;app-region:drag}
+html.wco .bar button{-webkit-app-region:no-drag;app-region:no-drag}
+
+/* Pause / Play while presenting (deck.js): the button, and the badge shown while paused. */
+#b-pause .pp-ico{display:inline-flex;width:16px;height:16px}
+#b-pause .pp-ico svg{width:16px;height:16px}
+.paused-badge{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;
+  padding:6px 14px;border-radius:99px;background:rgba(17,26,42,.9);border:1px solid var(--line-2);font-size:12.5px;color:var(--fg);pointer-events:none}
+.paused-badge i{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+
+/* ---- Presenter view (presenter.js, "Classic"): the laptop screen while a second window shows only
+   the slides. The real stage is moved over the "Now" frame (engine.js layout), so the current slide
+   keeps its live 3D; the screen itself stays transparent so built-in 3D scenes show through. ---- */
+#pv{position:absolute;inset:0;z-index:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:14px 18px;padding:14px 18px}
+#pv[hidden]{display:none}
+body.presenter #stage{left:var(--cx,50%);top:var(--cy,50%);z-index:1}
+body.presenter .bar,body.presenter .notes,body.presenter .paused-badge,body.presenter .progress{display:none}
+.pv-bar{grid-column:1/-1;display:flex;align-items:center;gap:14px;font-family:var(--f-mono);min-height:44px}
+.pv-timer{font:500 34px var(--f-mono);color:var(--fg);background:none;border:0;padding:0 4px;cursor:pointer;font-variant-numeric:tabular-nums;border-radius:8px}
+.pv-timer:hover{background:var(--surface)}
+.pv-pace{font:500 13px var(--f-mono);padding:4px 12px;border-radius:99px;border:1px solid var(--line-2);color:#7FC4C9}
+.pv-pace.ahead{color:var(--accent)}
+.pv-pace.behind{color:var(--ice);border-color:var(--ice)}
+.pv-chip{font:500 13px var(--f-mono);padding:4px 12px;border-radius:99px;background:var(--accent);color:#0A1222}
+.pv-grow{flex:1}
+.pv-count{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pv-count b{color:var(--fg);font-weight:500}
+.pv-clock{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pv-cur,.pv-side{min-height:0;display:flex;flex-direction:column}
+.pv-side{gap:14px}
+.pv-lbl{font:500 11px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.pv-frame{width:100%;aspect-ratio:16/9;border-radius:10px;border:1px solid var(--line-2);overflow:hidden;position:relative;background:#05080F;flex:none}
+.pv-cur .pv-frame{width:min(100%, calc((100vh - 150px) * 16 / 9));border-color:var(--accent);box-shadow:0 0 0 3px rgba(136,170,255,.18);background:transparent}
+.pv-next .u-box{border-radius:0}
+.pv-mini{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.pv-end{display:grid;place-items:center;height:100%;color:var(--muted);font:13px var(--f-mono)}
+.pv-notes{flex:1;min-height:0;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+#pv-notes-text{font-size:clamp(15px,1.35vw,21px);line-height:1.55;color:var(--fg);white-space:pre-wrap}
+#pv-notes-text.empty{color:var(--muted)}
+.pv-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:12.5px;color:var(--muted)}
+.pv-foot kbd{font:500 11.5px var(--f-mono);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;padding:0 5px;margin-right:5px;color:var(--fg)}
+.pv-tip{color:var(--dim,#55627E)}
+/* Desktop app: room for the title strip, and the presenter bar drags the window. */
+html.wco body.presenter #pv{padding-top:calc(env(titlebar-area-height, 33px) + 8px)}
+html.wco body.presenter .pv-bar{-webkit-app-region:drag;app-region:drag}
+html.wco body.presenter .pv-bar button{-webkit-app-region:no-drag;app-region:no-drag}
+/* The audience window (?view=audience): only the slides. */
+body.audience .bar,body.audience .notes,body.audience .paused-badge,body.audience #b-pv{display:none}
+body.audience #deck{cursor:none}
+/* Black screen (B, deck.js): above the slide and its 3D, below nothing; the pointer is hidden too. */
+#blackout{position:fixed;inset:0;z-index:40;background:#000;cursor:none}
+#blackout[hidden]{display:none}
+/* Presenter view while the projector is black: the chip, and the "Now" frame dimmed. */
+.pv-chip-black{background:var(--fg);color:#0A1222}
+body.pv-black .pv-cur .pv-frame{border-color:var(--fg);box-shadow:0 0 0 3px rgba(233,238,246,.25)}
+body.pv-black #stage,body.pv-black #gl{opacity:.35}
+/* Rehearsal (presenter.js, rehearsal.js): the presenter screen on one screen, then the report. */
+body.rehearsing .pv-cur .pv-frame{border-color:#7FC4C9;box-shadow:0 0 0 3px rgba(127,196,201,.18)}
+body.audience #b-rh{display:none}
+#rh{position:fixed;inset:0;z-index:30;overflow:auto;background:radial-gradient(1200px 600px at 80% -10%,#101a30 0%,var(--bg) 60%);color:var(--fg)}
+#rh[hidden]{display:none}
+.rh-wrap{max-width:1240px;margin:0 auto;padding:34px 44px 28px;display:flex;flex-direction:column;gap:16px;min-height:100%;box-sizing:border-box}
+html.wco .rh-wrap{padding-top:calc(env(titlebar-area-height, 33px) + 24px)}
+.rh-tag{font:500 11px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rh-head h2{font:800 30px/1.1 var(--f-display);margin:8px 0 4px;letter-spacing:-.01em}
+.rh-sub{color:var(--muted);font-size:14px}
+.rh-big{display:flex;gap:28px;align-items:baseline;flex-wrap:wrap}
+.rh-total{font:700 44px/1 var(--f-display);font-variant-numeric:tabular-nums}
+.rh-total small{font:500 16px var(--f-mono);color:var(--muted);margin-left:10px}
+.rh-diff{font:700 24px var(--f-display)}
+.rh-diff.over{color:var(--ice)}.rh-diff.under{color:var(--accent)}
+.rh-strip-l{font:500 11px var(--f-mono);letter-spacing:.08em;color:var(--muted);margin-bottom:6px;text-transform:uppercase}
+.rh-strip{display:flex;height:46px;gap:3px;min-width:0}
+.rh-seg{flex:1 1 0;min-width:0;overflow:hidden;border-radius:6px;display:flex;align-items:center;justify-content:center;font:500 12px var(--f-mono);color:var(--muted);background:var(--surface-2);border:1px solid var(--line)}
+.rh-strip.actual .rh-seg{background:#1d2a47;color:var(--fg)}
+.rh-strip.actual .rh-seg.long{background:var(--ice);color:#0A1222;border-color:var(--ice)}
+.rh-strip.actual .rh-seg.short{background:transparent;border-color:var(--accent);color:var(--accent)}
+.rh-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;margin-top:6px}
+.rh-box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.rh-box h3{font:700 15px var(--f-display);margin:0 0 10px}
+.rh-top{display:grid;gap:8px;font-size:14px}
+.rh-top div{display:flex;justify-content:space-between;gap:12px}
+.rh-top div span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rh-top div span:last-child{font:500 13px var(--f-mono);color:var(--ice);flex:none}
+.rh-top div.sh span:last-child{color:var(--accent)}
+.rh-none{margin:0;color:var(--muted);font-size:14px}
+.rh-hist{display:flex;align-items:flex-end;gap:14px;height:110px;padding-top:8px}
+.rh-b{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font:500 11px var(--f-mono);color:var(--muted);min-width:0}
+.rh-bar{width:100%;border-radius:5px 5px 2px 2px;background:#2a3a5e}
+.rh-b.now{color:var(--fg)}.rh-b.now .rh-bar{background:var(--accent)}
+.rh-b.plan .rh-bar{background:transparent;border:1px dashed #7FC4C9;box-sizing:border-box}
+.rh-btns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:10px}
+.rh-btn{font:600 13px/1 var(--f-body);padding:11px 16px;border-radius:9px;border:1px solid var(--line-2);color:var(--fg);background:var(--surface);cursor:pointer}
+.rh-btn:hover{background:var(--surface-2)}
+.rh-btn.primary{background:var(--accent);color:#0A1222;border-color:var(--accent)}
+.rh-btn:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.rh-legend{margin-left:auto;font:12px var(--f-mono);color:var(--dim)}
+@media (max-width:760px){.rh-cols{grid-template-columns:1fr}.rh-wrap{padding:24px 16px}}
+/* Phone remote (remote.js): the Phone button's dot, and the pairing window (above the 3D canvas). */
+#b-remote{position:relative}
+#b-remote .rm-live{display:none;position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--line-2)}
+#b-remote.on .rm-live{display:block}
+#b-remote.linked .rm-live{background:#7FC4C9;box-shadow:0 0 0 3px rgba(127,196,201,.2)}
+body.audience #b-remote{display:none}
+#remote{position:fixed;inset:0;z-index:30;background:rgba(5,8,15,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+#remote[hidden]{display:none}
+.rm-dlg{width:min(720px,100%);background:var(--surface);border:1px solid var(--line-2);border-radius:16px;padding:26px 28px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px 26px;color:var(--fg)}
+.rm-dlg h2{grid-column:1/-1;font:800 24px var(--f-display);margin:0;letter-spacing:-.01em}
+.rm-msg{grid-column:1/-1;margin:0;color:var(--muted)}
+.rm-qr{width:240px;height:240px;background:#fff;border-radius:12px;padding:8px}
+.rm-qr svg{width:100%;height:100%;display:block}
+.rm-steps{display:grid;gap:12px;align-content:start;min-width:0}
+.rm-step{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;font-size:14.5px}
+.rm-n{font:600 12px/24px var(--f-mono);text-align:center;border:1px solid var(--line-2);border-radius:50%;width:26px;height:26px;color:var(--accent);box-sizing:border-box}
+.rm-addr{font:500 15px var(--f-mono);background:var(--bg-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:5px;display:inline-block;user-select:all;word-break:break-all}
+.rm-code{font:700 26px var(--f-mono);letter-spacing:.3em;color:var(--ice)}
+.rm-other{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.rm-other span{flex-basis:100%}
+.rm-net{font:500 12px var(--f-mono);padding:5px 9px;border-radius:7px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--fg);cursor:pointer}
+.rm-net:hover{border-color:var(--accent)}
+.rm-status{grid-column:1/-1;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);flex-wrap:wrap}
+.rm-dot{width:9px;height:9px;border-radius:50%;background:var(--line-2)}
+.rm-dot.on{background:#7FC4C9;box-shadow:0 0 0 4px rgba(127,196,201,.18)}
+.rm-grow{flex:1}
+.rm-btn{font:600 13px/1 var(--f-body);padding:10px 14px;border-radius:9px;border:1px solid var(--line-2);color:var(--fg);background:var(--surface-2);cursor:pointer}
+.rm-btn.primary{background:var(--accent);color:#0A1222;border-color:var(--accent)}
+.rm-btn:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.rm-note{grid-column:1/-1;margin:-6px 0 0;font-size:12.5px;color:var(--dim)}
+@media (max-width:640px){.rm-dlg{grid-template-columns:1fr}.rm-qr{margin:0 auto}}
+/* Pointer and pen (ink.js): a layer over the slide and its 3D (#gl is 4), under the black screen (40).
+   It takes the mouse only in pen mode; the pointer hides the cursor. */
+#ink{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+body:not(.deck-mode) #ink{display:none}
+body.ink-pen #ink{pointer-events:auto;cursor:crosshair;touch-action:none}
+body.ink-pointer #deck,body.ink-pointer #ink{cursor:none}
+/* Export to PDF in a browser (export.js): only the slides print, one per 16:9 page; 1920 px is
+   20 in at 96 px per inch, so the slide is scaled by 2/3 to fill a 13.333 x 7.5 in page. */
+#print{display:none}
+@media print{
+  @page{size:13.333in 7.5in;margin:0}
+  html,body{background:#000 !important;margin:0 !important;padding:0 !important;height:auto !important;min-height:0 !important}
+  body > *:not(#print){display:none !important}
+  #print{display:block}
+  .print-page{position:relative;width:13.333in;height:7.5in;overflow:hidden;page-break-after:always;break-after:page}
+  .print-page:last-child{page-break-after:auto;break-after:auto}
+  .print-page > .u-box,.print-page > .pv-mini{transform:scale(.6667);transform-origin:0 0}
+  .print-page .pv-mini{position:absolute;left:0;top:0;width:1920px;height:1080px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* The code editing window (editor.js, openCodeEditor). */
+#ed-code{position:fixed;inset:0;z-index:30;background:rgba(5,8,15,.66);display:grid;place-items:center;padding:16px}
+.ed-code-in{width:min(980px,100%);height:min(640px,100%);display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line-2);border-radius:14px;padding:16px 18px;box-sizing:border-box}
+.ed-code-top,.ed-code-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ed-code-top b{font:700 16px var(--f-display)}
+.ed-code-top select{font:500 13px var(--f-body);background:var(--bg-2);color:var(--fg);border:1px solid var(--line-2);border-radius:8px;padding:6px 8px}
+.ed-code-n,.ed-code-foot > span:first-child{font:12px var(--f-mono);color:var(--muted)}
+#ed-code-text{flex:1;min-height:0;resize:none;font:15px/1.6 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;tab-size:4;white-space:pre;overflow:auto}
+#ed-code-text:focus{outline:2px solid var(--accent);outline-offset:1px}
+#ed-code .grow{flex:1}
+
+/* The chart data window (editor.js, openChartEditor). */
+#ed-chart{position:fixed;inset:0;z-index:30;background:rgba(5,8,15,.66);display:grid;place-items:center;padding:16px}
+.ed-chart-in{width:min(620px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line-2);border-radius:14px;padding:18px 20px;box-sizing:border-box}
+.ed-chart-in b{font:700 16px var(--f-display)}
+.ed-chart-rows{display:grid;gap:6px}
+.ed-chart-row{display:grid;grid-template-columns:22px minmax(0,1fr) 130px 30px;gap:8px;align-items:center}
+.ed-chart-row span{font:12px var(--f-mono);color:var(--muted);text-align:right}
+.ed-chart-in input{font:14px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.ed-chart-in input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.ed-chart-row button{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;border-radius:6px}
+.ed-chart-row button:hover{color:var(--fg);background:var(--surface-2)}
+.ed-chart-opts,.ed-chart-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.ed-chart-opts input{width:80px}
+#ed-chart .grow{flex:1}
+
+/* Videos (feature 6 after Phase 4). The video never takes the mouse: a click on it is handled by
+   the deck (play / pause). The badge shows only while editing. */
+.us .u-video{overflow:hidden;background:#000}
+.us .u-video video{width:100%;height:100%;display:block;pointer-events:none}
+.us .u-vbadge{display:none;position:absolute;left:16px;bottom:14px;font:500 20px var(--f-mono);color:#fff;background:rgba(5,8,15,.7);padding:6px 12px;border-radius:8px}
+.us.u-editing .u-vbadge{display:block}
+#stage .u-video{cursor:pointer}
+
+/* New deck, Start from (library.js): two choices, and the outline box. */
+.seg-pick{display:flex;gap:8px;flex-wrap:wrap}
+.seg-pick label{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line-2);border-radius:9px;cursor:pointer;font-size:14px;color:var(--fg);white-space:nowrap}
+.field .seg-pick input{width:auto;padding:0;margin:0;border:0;accent-color:var(--accent)}
+.seg-pick label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#f-outline{width:100%;box-sizing:border-box;margin-top:10px;font:14px/1.55 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;resize:vertical}
+#f-outline:focus{outline:2px solid var(--accent);outline-offset:1px}
+#f-outline-box .hint{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+
+/* PowerPoint export (export.js, main.cjs): the slide's picture is taken with its texts invisible
+   (they become PowerPoint text boxes); bullets, lines and everything else stay. */
+body.ex-notext #stage .slide.is-active .u-flow [data-f],body.ex-notext #stage .slide.is-active .u-flow [data-f] *,
+body.ex-notext #stage .slide.is-active .u-text,body.ex-notext #stage .slide.is-active .u-text *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;background-image:none!important}
+
+/* Slide overview (overview.js, G) and the slide number chip. Above the slide, its 3D and the pen. */
+#ov{position:fixed;inset:0;z-index:36;background:rgba(5,8,15,.94);overflow:auto;padding:26px 32px 40px}
+html.wco #ov{padding-top:calc(env(titlebar-area-height, 33px) + 18px)}
+.ov-head{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:0 0 18px;color:var(--muted);font-size:13px}
+.ov-head b{font:700 20px var(--f-display);color:var(--fg)}
+.ov-grid{display:flex;flex-wrap:wrap;gap:18px}
+.ov-th{display:flex;flex-direction:column;gap:8px;padding:6px;border-radius:12px;border:2px solid transparent;background:none;color:var(--fg);cursor:pointer;text-align:left}
+.ov-th .u-box,.ov-mini{border-radius:8px;overflow:hidden;position:relative;background:#05080F}
+.ov-th[aria-current="true"] .u-box,.ov-th[aria-current="true"] .ov-mini{box-shadow:0 0 0 2px var(--line-2)}
+.ov-th.sel,.ov-th:hover{border-color:var(--accent)}
+.ov-th:focus-visible{outline:none;border-color:var(--ice)}
+.ov-cap{font-size:13px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-cap b{font:500 12px var(--f-mono);color:var(--fg);margin-right:6px}
+#ov-num{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:37;font:500 15px var(--f-mono);color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:99px;padding:8px 16px}
+body.audience #b-ov{display:none}
+
+/* Chart data window: a second number column, series names, the check boxes (after the coverage test). */
+.ed-chart-rows.two .ed-chart-row{grid-template-columns:22px minmax(0,1fr) 100px 100px 30px}
+.ed-chart-names{display:grid;grid-template-columns:22px minmax(0,1fr) 100px 100px 30px;gap:8px}
+.ed-chart-names input:first-of-type{grid-column:3}
+.ed-chart-check{display:flex;align-items:center;gap:6px;color:var(--fg)}
+.ed-chart-check input{width:auto}
+#ed-chart select{font:13px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px;max-width:180px}
+
+/* Connectors (connector.js): only the line takes the mouse (so the boxes under the outline stay
+   clickable); a solid one draws itself while presenting, then its arrowhead appears. */
+.us .u-conn{pointer-events:none;overflow:visible}
+.us .u-conn svg{overflow:visible;display:block}
+.us .u-conn .cn-hit{pointer-events:stroke;cursor:pointer}
+#stage .slide.is-active .u-conn.draw .cn-line{stroke-dasharray:1;animation:ch-run .9s cubic-bezier(.4,.1,.2,1) .35s both}
+#stage .slide.is-active .u-conn.draw .cn-head{animation:ch-fade .3s ease 1.15s both}
+@media (prefers-reduced-motion:reduce){#stage .slide.is-active .u-conn *{animation:none!important}}
+
+/* ---- Make USB kit window (Phase 7, src/kit.js) ---- */
+.kit-list{display:flex;flex-direction:column;gap:8px}
+.kit-deck{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--bg-2);cursor:pointer}
+.kit-deck input{width:18px;height:18px;accent-color:var(--accent);flex:none;margin:0}
+.kit-deck span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kit-deck small{color:var(--muted);font-size:12.5px}
+.kit-opt{background:transparent}
+.kit-files{font:12.5px/1.7 var(--f-mono);color:var(--muted);background:var(--bg-2);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}
+.kit-files b{color:var(--fg);font-weight:500}
+.panel .hint{font-size:13px;color:var(--muted);margin:0}
+.panel .hint:empty{display:none}
+
+/* ---- Labels on 3D objects (0.7.0, slide-render.js tagStyle / placeTags) ----
+   A tag sits at its part's anchor, on the side the anchor asks for. Slide pixels (the slide is
+   1920 x 1080 and scaled as a whole), theme colors only. */
+.us .u-tag{position:absolute;z-index:2;pointer-events:none;white-space:nowrap;font-family:var(--t-fb);font-weight:600;font-size:22px;line-height:1.2;letter-spacing:0;
+  color:var(--t-fg);background:color-mix(in srgb, var(--t-surface) 94%, transparent);border:1.5px solid color-mix(in srgb, var(--t-muted) 45%, transparent);border-radius:9px;padding:5px 12px}
+.us .u-tagl{position:absolute;z-index:1;height:2px;transform-origin:0 50%;pointer-events:none;background:color-mix(in srgb, var(--t-muted) 70%, transparent)}
+.us .u-tagl::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--t-accent)}
+/* The label fields in the editor's 3D panel. */
+.ed-labh{margin:0 0 8px;font-size:11px;line-height:1.4;color:var(--dim)}
+.ed-labs{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.ed-lab{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.ed-lab input{font:inherit;font-size:13px;color:var(--fg);background:var(--bg-2);border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;min-width:0}
+.ed-lab input:focus{outline:none;border-color:var(--accent)}
+
+/* ---- Icons (0.7.0, icons.js): on slides, and the Icons section of the editor's Shapes panel ---- */
+.us .u-icon{display:block}
+.us .u-icon svg{display:block;width:100%;height:100%}
+.ed-icq{width:100%;font:inherit;font-size:13px;color:var(--fg);background:var(--bg-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;min-width:0}
+.ed-icq:focus{outline:none;border-color:var(--accent)}
+.ed-icg{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.ed-icg button{font:inherit;font-size:11.5px;color:var(--muted);background:transparent;border:1px solid var(--line-2);border-radius:999px;padding:4px 9px;cursor:pointer}
+.ed-icg button[aria-pressed="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+.ed-ics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ed-ics button{aspect-ratio:1;display:grid;place-items:center;color:var(--accent);background:var(--bg-2);border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:0}
+.ed-ics button:hover,.ed-ics button:focus-visible{border-color:var(--accent);outline:none}
+.ed-ics svg{width:62%;height:62%;display:block}
+.ed-icm{margin:8px 0 0;font-size:11.5px;color:var(--dim)}
+.ed-icm:empty{display:none}
+.ed-icn{margin-top:12px;font-size:11px;color:var(--dim)}
+.ed-icn summary{cursor:pointer}
+.ed-icn pre{white-space:pre-wrap;font:10.5px/1.45 var(--f-mono);color:var(--muted);margin:8px 0 0}
+
+/* ---- A label on a connector arrow (design pass, 9 Dec 2026, connector.js) ---- */
+.us .u-conn .cn-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-family:var(--t-fb);font-weight:600;font-size:24px;line-height:1.2;padding:3px 10px;border-radius:8px;background:var(--t-bg);pointer-events:none}
+#stage .slide.is-active .u-conn.draw .cn-label{animation:ch-fade .3s ease .9s both}
+.ed-clab{width:130px;font:inherit;font-size:12.5px;color:var(--fg);background:var(--bg-2);border:1px solid var(--line-2);border-radius:7px;padding:5px 8px}
+.ed-clab:focus{outline:none;border-color:var(--accent)}
+/* Flow dots on a connector: they appear once the arrow has drawn itself (connector.js). */
+#stage .slide.is-active .u-conn.draw .cn-dot{animation:ch-fade .4s ease 1.2s both}
+@media (prefers-reduced-motion: reduce){ .us .u-conn .cn-dot{display:none} }

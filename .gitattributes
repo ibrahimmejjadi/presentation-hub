@@ -1,0 +1,18 @@
+# Line endings: always LF in this project, whatever the global core.autocrlf says.
+# (Windows tools and Python can write CRLF; Git normalizes text files to LF.)
+* text=auto eol=lf
+
+# Binary files: never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.mp4 binary
+*.exe binary
+
+# Not counted in the language bar: the built web page and the icon data.
+docs/** linguist-generated
+src/icons-data.js linguist-generated
