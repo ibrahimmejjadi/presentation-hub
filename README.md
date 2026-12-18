@@ -86,10 +86,19 @@ npm run desktop:build   the Windows app, in release/
 
 ## How it was made
 
-The idea, the design choices, the testing and the direction are by **Ibrahim Mejjadi**, a Systems and Networks student in Morocco. **The code was written with Claude, the AI by Anthropic.** It started as a tool for one class presentation and kept growing.
+**Presentation Hub was developed fully with Claude, the AI by Anthropic.** The idea, the design choices, the testing and the direction are by **Ibrahim Mejjadi**, a Systems and Networks student in Morocco. It started as a tool for one class presentation and kept growing.
 
 ## License
 
-Free to use, change and share, at school, at home or at work. **The one thing you cannot do is sell it**: if you want to, [ask me first](https://github.com/ibrahimmejjadi/presentation-hub/issues). The presentations you make are yours.
+Free to use, change and share, at school, at home or at work. **The one thing you cannot do is sell it.** The presentations you make are yours.
 
-The full text is in [LICENSE](LICENSE) (MIT with the Commons Clause). The fonts, the icons, Three.js and Electron have their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+| Allowed | Not allowed without asking me first |
+|---|---|
+| Using it in class, at work or in a talk | Selling the app or copies of it |
+| Making and sharing decks, for free or for money | Putting it inside a product you sell |
+| Sharing the app for free | A paid website or service that runs it |
+| Changing it and sharing your version for free | Paid support or training that depends on it |
+
+Want to do one of the right-hand things? [Contact me first](https://github.com/ibrahimmejjadi/presentation-hub/issues) and we will agree on the terms.
+
+The full legal text is in [LICENSE](LICENSE): the MIT license with the Commons Clause, which removes the right to sell. The fonts, the icons, Three.js and Electron have their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
