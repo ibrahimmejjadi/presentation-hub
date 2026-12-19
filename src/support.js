@@ -7,7 +7,7 @@
      the version and system, which this file fills in). No file upload, so nothing but text can arrive.
    - Dormant by default: the button shows only when the app is built with the form's address, with
        VITE_SUPPORT_FORM=https://docs.google.com/forms/d/e/<ID>/viewform
-       VITE_SUPPORT_ENTRIES={"version":"entry.111","system":"entry.222"}   (from "Get pre-filled link")
+       VITE_SUPPORT_ENTRIES={"version":"entry.111","system":"entry.222","language":"entry.333"}   (from "Get pre-filled link")
        VITE_SUPPORT_ISSUES=https://github.com/<owner>/<repo>/issues/new/choose   (optional, a public place)
    Only a Google Forms "viewform" address is accepted. */
 import { version as APP_VERSION } from '../package.json';
@@ -33,6 +33,8 @@ export function supportURL(){
   const q = ['usp=pp_url'];
   if (/^entry\.\d+$/.test(ENTRIES.version || '')) q.push(ENTRIES.version + '=' + encodeURIComponent('Presentation Hub ' + APP_VERSION));
   if (/^entry\.\d+$/.test(ENTRIES.system || '')) q.push(ENTRIES.system + '=' + encodeURIComponent(systemText()));
+  /* The form's language question starts on English (Google Forms has no default of its own); the visitor can pick another. */
+  if (/^entry\.\d+$/.test(ENTRIES.language || '')) q.push(ENTRIES.language + '=English');
   return FORM + '?' + q.join('&');
 }
 export function supportDialogHTML(){
