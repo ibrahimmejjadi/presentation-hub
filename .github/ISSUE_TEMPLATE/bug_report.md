@@ -15,7 +15,7 @@ assignees: ""
 2.
 3.
 
-**Which version?** (the number at the bottom of the first page, for example 1.3.3)
+**Which version?** (the number at the bottom of the first page, for example 1.3.4)
 
 **Where?** Windows app, web version, or the USB kit. Which browser, if it is the web version?
 

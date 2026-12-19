@@ -960,3 +960,7 @@ body.audience #b-ov{display:none}
 /* Flow dots on a connector: they appear once the arrow has drawn itself (connector.js). */
 #stage .slide.is-active .u-conn.draw .cn-dot{animation:ch-fade .4s ease 1.2s both}
 @media (prefers-reduced-motion: reduce){ .us .u-conn .cn-dot{display:none} }
+/* "Report a problem" in the hub footer (support.js): a text link, shown only when the form is configured. */
+.foot .linkish{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.9}
+.foot .linkish:hover,.foot .linkish:focus-visible{opacity:1;color:var(--accent)}
+#dlg ul.plain{margin:10px 0 6px;padding-left:20px;display:grid;gap:6px}

@@ -9,13 +9,16 @@
    Safety: local network only (other addresses are cut off), a new 128-bit key and a new code each time
    it is turned on, one phone at a time (a new phone replaces the old one), 5 wrong codes lock pairing
    for 30 s and change the code, small request bodies, a fixed list of commands, no files served but
-   the phone page. Plain http: the network between the phone and the laptop is your Wi-Fi. */
+   the phone page. Plain http: the network between the phone and the laptop is your Wi-Fi.
+   Hardened 19 Dec 2026 after a security audit: a malformed request can no longer crash the app (every
+   request is wrapped, bad URLs and client errors get a 400), the pairing lock grows each time (30 s,
+   1, 2, 4... up to 15 min), and every answer carries a Content-Security-Policy. */
 const http = require('http'), os = require('os'), crypto = require('crypto'), fs = require('fs'), path = require('path');
 
 const PHONE = path.join(__dirname, 'remote-phone.html');
 const PORTS = [5185, 5186, 5187, 5188, 5189];
 const CMDS = ['next', 'prev', 'black', 'pause'];
-let server = null, port = 0, key = '', code = '', wrong = 0, lockedUntil = 0, phone = null, phoneName = '', state = null, ping = 0;
+let server = null, port = 0, key = '', code = '', wrong = 0, lockedUntil = 0, lockLevel = 0, phone = null, phoneName = '', state = null, ping = 0;
 let getWin = function(){ return null; };
 
 function isLocal(ip){
@@ -46,8 +49,10 @@ function info(){ return { on: !!server, port: port, ips: addresses(), key: key, 
 function tell(){ const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('remote-status', info()); }
 function same(a, b){ const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); }
 function newCode(){ code = String(crypto.randomInt(0, 10000)).padStart(4, '0'); }
+/* The phone page has one inline script and one inline style and talks only to this server. */
+const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 function reply(res, status, type, body){
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin' });
   res.end(body);
 }
 const json = function(res, status, obj){ reply(res, status, 'application/json', JSON.stringify(obj)); };
@@ -69,17 +74,23 @@ function nameOf(ua){
 function send(res, s){ try { res.write('data: ' + JSON.stringify(s) + '\n\n'); } catch (e) {} }
 
 function handle(req, res){
+  try { route(req, res); }
+  catch (e) { try { if (!res.headersSent) json(res, 400, { error: 'Bad request' }); else res.end(); } catch (e2) {} }
+}
+function route(req, res){
   if (!isLocal(req.socket.remoteAddress)){ req.destroy(); return; }
-  const u = new URL(req.url, 'http://phone'), k = u.searchParams.get('k') || '';
+  let u; try { u = new URL(String(req.url || '/'), 'http://phone'); } catch (e) { return json(res, 400, { error: 'Bad request' }); }
+  if (u.host !== 'phone') return json(res, 400, { error: 'Bad request' });
+  const k = u.searchParams.get('k') || '';
   if (req.method === 'GET' && (u.pathname === '/' || u.pathname === '/index.html')){
     let page; try { page = fs.readFileSync(PHONE); } catch (e) { return reply(res, 500, 'text/plain', 'The phone page is missing'); }
     return reply(res, 200, 'text/html; charset=utf-8', page);
   }
   if (req.method === 'POST' && u.pathname === '/api/pair'){
     return body(req).then(function(b){
-      if (Date.now() < lockedUntil) return json(res, 429, { error: 'Too many wrong codes. Wait 30 seconds, then type the new code shown on the laptop.' });
-      if (same(String(b.code || ''), code)){ wrong = 0; return json(res, 200, { k: key }); }
-      if (++wrong >= 5){ wrong = 0; lockedUntil = Date.now() + 30000; newCode(); tell(); }
+      if (Date.now() < lockedUntil) return json(res, 429, { error: 'Too many wrong codes. Wait ' + Math.ceil((lockedUntil - Date.now()) / 1000) + ' seconds, then type the new code shown on the laptop.' });
+      if (same(String(b.code || ''), code)){ wrong = 0; lockLevel = 0; return json(res, 200, { k: key }); }
+      if (++wrong >= 5){ wrong = 0; lockedUntil = Date.now() + Math.min(900000, 30000 * Math.pow(2, lockLevel)); lockLevel = Math.min(lockLevel + 1, 5); newCode(); tell(); }
       return json(res, 403, { error: 'Wrong code' });
     }, function(){ json(res, 400, { error: 'Bad request' }); });
   }
@@ -109,7 +120,9 @@ function handle(req, res){
 function listen(i){
   return new Promise(function(ok, bad){
     if (i >= PORTS.length) return bad(new Error('ports ' + PORTS[0] + ' to ' + PORTS[PORTS.length - 1] + ' are all in use'));
-    const s = http.createServer(handle);
+    const s = http.createServer({ connectionsCheckingInterval: 2000 }, handle);   // check for stalled (slow-loris) connections every 2 s, not every 30 s
+    s.on('clientError', function(err, socket){ try { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); } catch (e) {} });
+    s.headersTimeout = 10000; s.requestTimeout = 15000; s.maxHeadersCount = 40; s.maxConnections = 48; s.keepAliveTimeout = 5000;
     s.once('error', function(e){ if (e.code === 'EADDRINUSE') listen(i + 1).then(ok, bad); else bad(e); });
     /* Test hook: PH_REMOTE_HOST=127.0.0.1 listens on this computer only (no firewall question). */
     s.listen(PORTS[i], process.env.PH_REMOTE_HOST || '0.0.0.0', function(){ ok({ s: s, port: PORTS[i] }); });
@@ -117,7 +130,7 @@ function listen(i){
 }
 async function start(){
   if (server) return info();
-  key = crypto.randomBytes(16).toString('hex'); newCode(); wrong = 0; lockedUntil = 0;
+  key = crypto.randomBytes(16).toString('hex'); newCode(); wrong = 0; lockedUntil = 0; lockLevel = 0;
   const r = await listen(0);
   server = r.s; port = r.port;
   /* A comment line every 20 s keeps the phone's connection open through Wi-Fi routers. */

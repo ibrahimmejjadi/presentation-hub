@@ -1,6 +1,6 @@
 {
   "name": "presentation-hub-app",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "private": true,
   "description": "Make and present slides with live 3D objects. Offline, free, and ready for AI assistants.",
   "author": "Ibrahim Mejjadi",

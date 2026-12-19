@@ -28,14 +28,17 @@ export const str = function(v, max){ return typeof v === 'string' ? v.slice(0, m
 export const num = function(v, d, a, b){ return (typeof v === 'number' && isFinite(v)) ? clamp(v, a, b) : d; };
 export const hex = function(v, d){ return (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v.toUpperCase() : d; };
 export const pick = function(v, list, d){ return list.indexOf(v) >= 0 ? v : d; };
-export const okId = function(v){ return typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v); };
+/* Names that are also properties of every object (constructor, __proto__, toString...): never used as an id or a kind, because tables keyed by them would answer with a function (found by the 19 Dec 2026 attack test: a 3D object of kind "constructor" made the whole import fail). */
+const plain = function(v){ return !(v in Object.prototype); };
+export const okId = function(v){ return typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) && plain(v); };
+const safeKind = function(v){ const k = str(v, 32); return k && plain(k) ? k : 'core'; };
 export const clone = function(o){ return JSON.parse(JSON.stringify(o)); };
 
 /* Schema v1. Colors inside slides are theme roles (fg, muted, accent, surface), never raw hex,
    so changing a deck's theme restyles every slide consistently. */
 export function normTheme(t){
   t = t && typeof t === 'object' ? t : {};
-  const preset = THEMES[t.preset] ? t.preset : 'studio', b = THEMES[preset];
+  const preset = Object.prototype.hasOwnProperty.call(THEMES, t.preset) ? t.preset : 'studio', b = THEMES[preset];
   return { preset: preset, fontDisplay: pick(t.fontDisplay, FONTS, b.fontDisplay), fontBody: pick(t.fontBody, FONTS, b.fontBody),
     bg: hex(t.bg, b.bg), surface: hex(t.surface, b.surface), fg: hex(t.fg, b.fg), muted: hex(t.muted, b.muted), accent: hex(t.accent, b.accent) };
 }
@@ -99,7 +102,7 @@ export function normItem(it){
     if (p.smooth === true && o.props.kind === 'line') o.props.smooth = true;
   }
   else {
-    o.props = { kind: str(p.kind, 32) || 'core', color: pick(p.color, ['accent', 'fg', 'muted'], 'accent'), plays: num(p.plays, 3, 0, 99), speed: num(p.speed, 1, .1, 4) };
+    o.props = { kind: safeKind(p.kind), color: pick(p.color, ['accent', 'fg', 'muted'], 'accent'), plays: num(p.plays, 3, 0, 99), speed: num(p.speed, 1, .1, 4) };
     /* View settings (Phase 4a), only stored when changed, so older decks stay the same: turn and
        tilt in degrees, zoom in %, the stop pose in % of the loop, and spin false to hold the
        object's slow turn and sway. */
