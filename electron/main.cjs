@@ -23,6 +23,14 @@ const TITLE_H = 33;
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
+/* Only the app's own pages (app://hub/...) may use the desktop bridge. Everything that can write a file,
+   start the phone server or read the USB kit goes through this check (security audit, 19 Dec 2026). */
+const trusted = function(e){ try { return !!e && !!e.senderFrame && String(e.senderFrame.url).indexOf('app://hub/') === 0; } catch (err) { return false; } };
+const guarded = {
+  on: function(ch, fn){ ipcMain.on(ch, function(e){ if (!trusted(e)) return; return fn.apply(null, arguments); }); },
+  handle: function(ch, fn){ ipcMain.handle(ch, function(e){ if (!trusted(e)) return { ok: false, error: 'not allowed' }; return fn.apply(null, arguments); }); }
+};
+
 /* ---- Window size and place, kept between launches ---- */
 const stateFile = function(){ return path.join(app.getPath('userData'), 'window.json'); };
 function loadState(){ try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch (e) { return null; } }
@@ -112,15 +120,15 @@ app.whenReady().then(function(){
   session.defaultSession.setPermissionRequestHandler(function(wc, perm, cb){ cb(ok.indexOf(perm) >= 0); });
   session.defaultSession.setPermissionCheckHandler(function(wc, perm){ return ok.indexOf(perm) >= 0; });
   /* The page tells us the color under the window buttons (hub, editor, presenting). */
-  ipcMain.on('titlebar-color', function(e, color){
+  guarded.on('titlebar-color', function(e, color){
     if (win && typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) { try { win.setTitleBarOverlay({ color: color, symbolColor: '#C9D2E2', height: TITLE_H }); } catch (err) {} }
   });
-  ipcMain.handle('export-deck', function(e, o){ return exportDeck(e, o); });
+  guarded.handle('export-deck', function(e, o){ return exportDeck(e, o); });
   /* USB kit (Phase 7): make a kit, and give the page the decks found next to the portable app. */
-  ipcMain.handle('make-kit', makeKit);
-  ipcMain.handle('kit-decks', kitDecks);
+  guarded.handle('make-kit', makeKit);
+  guarded.handle('kit-decks', kitDecks);
   /* Phone remote (remote.cjs): the server starts only when the page asks (the Phone button). */
-  remote.init(ipcMain, function(){ return win; });
+  remote.init(guarded, function(){ return win; });
   createWindow();
 });
 

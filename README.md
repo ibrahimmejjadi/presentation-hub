@@ -35,7 +35,7 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 
 ## What it does
 
-- **26 live 3D objects** (globe, network, padlock, gears, scales, heart, molecule...) with your own labels, colors, speed and angle
+- **27 live 3D objects** (volcano, globe, network, padlock, gears, scales, heart, molecule...) with your own labels, colors, speed and angle
 - **A slide editor**: text, shapes, 345 icons, charts, code blocks, images, videos, and arrows that stay attached to their boxes
 - **27 themes**, dark and light, that restyle the slides and the 3D together
 - **Motion**: entrances, loops, text effects, slide transitions, and answers that appear one click at a time

@@ -2,6 +2,7 @@
 import { $ } from './util.js';
 import { view } from './view.js';
 import { DECKS } from './content/decks.js';
+import { supportDialogHTML, openSupportForm } from './support.js';
 import { fmt, thumbHTML, renderNextUp } from './hub.js';
 import { slideBoxFit, fitBoxes } from './slide-render.js';
 import { parseOutline, outlineSlides, OUTLINE_EXAMPLE } from './outline.js';
@@ -88,6 +89,8 @@ export function openDialog(kind, data){
       '<button class="btn btn-primary" data-act="share-pdf" data-id="' + d.id + '">PDF (all slides)</button></div>';
   } else if (kind === 'kit'){
     h = kitDialogHTML();
+  } else if (kind === 'support'){
+    h = supportDialogHTML();
   } else if (kind === 'delete'){
     const d = dlgData.deck;
     h = '<h3 id="dlg-title">Delete “' + esc(d.title) + '”?</h3><p>It will be removed from this browser' + (Store.dir ? ', and its file will be deleted from the folder ' + esc(folderLabel()) : '') + '. Download it first if you might want it back.</p>' +
@@ -135,6 +138,8 @@ export function handleAct(a){
   else if (act === 'edit' && d && view.openEditor) view.openEditor(id);
   else if (act === 'backup') backupAll();
   else if (act === 'kit') openDialog('kit');
+  else if (act === 'support') openDialog('support');
+  else if (act === 'support-open'){ if (openSupportForm()) closeDialog(); }
   else if (act === 'kit-make') makeKit(toast);
   else if (act === 'rename' && d) openDialog('rename', { deck: d });
   else if (act === 'dup' && d){

@@ -67,6 +67,10 @@ export const PARTS = {
     { key: 'count', label: 'Blocks', kind: 'range', min: 6, max: 14, step: 1, def: 11, unit: '' },
     { key: 'move', label: 'Tower collapses', kind: 'toggle', def: true, hint: 'Off: the pile stays standing, leaning.' }
   ],
+  volcano: [
+    { key: 'ash', label: 'Ash cloud', kind: 'toggle', def: true, hint: 'Off: no ash rises from the crater.' },
+    { key: 'move', label: 'Erupts', kind: 'toggle', def: true, hint: 'Off: it stays in the middle of the eruption; it still turns slowly.' }
+  ],
   link: [
     { key: 'device', label: 'Devices', kind: 'choice', def: 'real', options: [['real', 'Routers (real box)'], ['router', 'Routers (symbol)'], ['server', 'Servers']], hint: 'Real box: a rack-mount router with ports and lights. Symbol: a round body with crossed arrows, like the network diagram.' }
   ],
@@ -137,6 +141,7 @@ const SLOTS = {
   bars: function(o){ return numbered(o.count, 'Bar'); },
   stack: function(o){ return numbered(o.count, 'Plate').map(function(t, i){ return i === 0 ? t + ' (bottom)' : t; }); },
   scale: function(){ return ['Left pan', 'Right pan']; },
+  volcano: function(){ return ['Crater', 'Conduit', 'Magma chamber', 'Ash cloud', 'Lava flow']; },
   ring: function(o){ return numbered(o.count, 'Node').map(function(t, i){ return i === 0 ? t + ' (top)' : t; }); },
   network: function(){ return ['Center'].concat(numbered(8, 'Node').map(function(t, i){ return 'Node ' + (i + 2); })); },
   stages: function(o){ return numbered(o.count, 'Stage'); },
