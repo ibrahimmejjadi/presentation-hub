@@ -8,6 +8,7 @@ import { DECKS, OWNER } from './content/decks.js';
 /* The app's version, from package.json (the installers use the same number). */
 import { version as APP_VERSION } from '../package.json';
 import { SUPPORT_ON } from './support.js';
+import { UPDATE_ON, footText } from './update.js';
 import { Store, esc } from './store.js';
 import { slideBoxFit, fitBoxes } from './slide-render.js';
 
@@ -57,7 +58,7 @@ export function renderHub(){
   h += '<div class="kbd-row"><span><kbd>→</kbd>Next</span><span><kbd>←</kbd>Back</span><span><kbd>F</kbd>Full screen</span><span><kbd>N</kbd>Notes</span><span><kbd>R</kbd>Replay 3D</span><span><kbd>Esc</kbd>Hub</span></div></div><div class="hero-visual" id="hero-vis" aria-hidden="true"></div></section>';
   h += '<section id="next-up" aria-label="Next up"></section>';
   h += '<section id="library" aria-label="All presentations"></section>';
-  h += '<footer class="foot"><span>Presentation Hub ' + APP_VERSION + ' · ' + OWNER + (SUPPORT_ON ? ' · <button type="button" class="linkish" data-act="support">Report a problem</button>' : '') + '</span><span>Built for 16:9 projectors · Works offline once loaded</span></footer>';
+  h += '<footer class="foot"><span>Presentation Hub ' + APP_VERSION + ' · ' + OWNER + (SUPPORT_ON ? ' · <button type="button" class="linkish" data-act="support">Report a problem</button>' : '') + (UPDATE_ON ? ' · <button type="button" class="linkish" data-act="update">' + footText() + '</button>' : '') + '</span><span>Built for 16:9 projectors · Works offline once loaded</span></footer>';
   h += '</div>';
   $('hub-inner').innerHTML = h;
   view.heroVis = $('hero-vis');

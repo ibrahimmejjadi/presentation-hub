@@ -26,6 +26,7 @@ import { renderLibrary, handleAct } from './library.js';
 import { startLoaderCube, waitForEnter, LC } from './loader-cube.js';
 import './editor.js';
 import './remote.js';
+import { startUpdates } from './update.js';
 
 /* One click handler for the whole page: library actions, Present, and Preview/open. */
 document.addEventListener('click', function(e){
@@ -86,6 +87,7 @@ if (WCO){ syncWco(); WCO.addEventListener('geometrychange', syncWco); }
 
 /* Desktop app only: the strip behind the window buttons takes the color of the screen under it
    (the editor's top bar is lighter than the hub). */
+if (!AUDIENCE && !EXPORTING) startUpdates();
 if (window.desktop && window.desktop.setTitleBarColor && !AUDIENCE && !EXPORTING){
   const hex = function(c){ const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return m ? '#' + [m[1], m[2], m[3]].map(function(v){ return (+v).toString(16).padStart(2, '0'); }).join('') : '#080C15'; };
   let last = '';

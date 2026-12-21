@@ -10,6 +10,7 @@ const { app, BrowserWindow, protocol, net, screen, shell, Menu, session, ipcMain
 const path = require('path'), fs = require('fs');
 const { pathToFileURL } = require('url');
 const remote = require('./remote.cjs');
+const updater = require('./updater.cjs');
 const { makePptx } = require('./pptx.cjs');
 
 /* Test hook: PH_USER_DATA runs the app on a throwaway profile, so tests never open the real one
@@ -129,6 +130,8 @@ app.whenReady().then(function(){
   guarded.handle('kit-decks', kitDecks);
   /* Phone remote (remote.cjs): the server starts only when the page asks (the Phone button). */
   remote.init(guarded, function(){ return win; });
+  /* Updates (updater.cjs): asks GitHub only when the page asks. */
+  updater.init(guarded, { app: app, net: net, shell: shell }, function(){ return win; });
   createWindow();
 });
 
