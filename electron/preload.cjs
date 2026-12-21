@@ -17,6 +17,15 @@ contextBridge.exposeInMainWorld('desktop', {
     onCommand: function(cb){ return listen('remote-cmd', function(c){ cb(String(c)); }); },
     onStatus: function(cb){ return listen('remote-status', cb); }
   },
+  /* Updates (updater.cjs): the page can only say check, download, cancel, install or open the page. */
+  update: {
+    check: function(){ return ipcRenderer.invoke('update-check'); },
+    download: function(){ return ipcRenderer.invoke('update-download'); },
+    cancel: function(){ return ipcRenderer.invoke('update-cancel'); },
+    install: function(){ return ipcRenderer.invoke('update-install'); },
+    page: function(){ return ipcRenderer.invoke('update-page'); },
+    onProgress: function(cb){ return listen('update-progress', function(n){ cb(+n || 0); }); }
+  },
   setTitleBarColor: function(color){ ipcRenderer.send('titlebar-color', String(color)); },
   exportDeck: function(o){ return ipcRenderer.invoke('export-deck', o); },
   /* USB kit (Phase 7): make a kit; progress lines; the decks next to the portable app. */

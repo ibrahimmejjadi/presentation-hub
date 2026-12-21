@@ -967,3 +967,9 @@ body.audience #b-ov{display:none}
 /* The icon picker of an "Icon in 3D" (3D panel): a short scrolling grid. */
 .ed-i3{max-height:250px;overflow:auto;padding:2px}
 .ed-i3 button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--bg)}
+/* The Updates window (update.js). */
+.up-notes{max-height:210px;overflow:auto;margin:12px 0;padding:12px 14px;background:var(--bg-2);border:1px solid var(--line);border-radius:10px;font-size:14px}
+.up-notes p{margin:0 0 7px}.up-notes p:last-child{margin:0}
+.up-li{padding-left:15px;position:relative}.up-li::before{content:'';position:absolute;left:3px;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.up-bar{height:8px;border-radius:99px;background:var(--bg-2);border:1px solid var(--line-2);overflow:hidden;margin:14px 0 6px}.up-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.up-auto{display:flex;gap:9px;align-items:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}.up-auto input{accent-color:var(--accent);width:16px;height:16px;margin:0}

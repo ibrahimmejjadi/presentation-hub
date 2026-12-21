@@ -1,6 +1,6 @@
 # Security policy
 
-Presentation Hub works offline, has no account and no server, and sends nothing anywhere by itself.
+Presentation Hub works offline, has no account and no server, and sends nothing anywhere by itself. It asks GitHub for the latest version only when you click *Check for updates*, or at each start if you tick that box. An update is installed only if its SHA-256 fingerprint is the one GitHub publishes for that release file.
 
 ## What it protects against
 
