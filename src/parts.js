@@ -5,6 +5,7 @@
 
    partsOf(kind, raw)     every setting, defaults filled in (for the builders)
    partsStored(kind, raw) only the settings changed from the default, or null (for the deck file) */
+import { hasIcon } from './icons.js';
 export const PARTS = {
   bars: [
     { key: 'count', label: 'Bars', kind: 'range', min: 3, max: 8, step: 1, def: 5, unit: '' },
@@ -71,6 +72,21 @@ export const PARTS = {
     { key: 'ash', label: 'Ash cloud', kind: 'toggle', def: true, hint: 'Off: no ash rises from the crater.' },
     { key: 'move', label: 'Erupts', kind: 'toggle', def: true, hint: 'Off: it stays in the middle of the eruption; it still turns slowly.' }
   ],
+  /* ---- 21 Dec 2026 (scenes/ideas.js, scenes/icon3d.js) ---- */
+  rocket: [{ key: 'move', label: 'Takes off', kind: 'toggle', def: true, hint: 'Off: it is already flying.' }],
+  bulb: [{ key: 'move', label: 'Lights up', kind: 'toggle', def: true, hint: 'Off: it stays lit.' }],
+  target: [{ key: 'move', label: 'Arrow flies in', kind: 'toggle', def: true, hint: 'Off: the arrow is already in the middle.' }],
+  dna: [{ key: 'move', label: 'Grows', kind: 'toggle', def: true, hint: 'Off: it is whole from the start; it still turns.' }],
+  book: [{ key: 'move', label: 'Opens and turns pages', kind: 'toggle', def: true, hint: 'Off: it stays open.' }],
+  solar: [
+    { key: 'count', label: 'Planets', kind: 'range', min: 1, max: 8, step: 1, def: 8, unit: '', hint: 'From the Sun outward: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune. Sizes and distances are not to scale.' },
+    { key: 'move', label: 'Planets appear', kind: 'toggle', def: true, hint: 'Off: they are all there from the start; they still turn around the Sun.' }
+  ],
+  /* kind 'icon': the name of an icon of the library (icons.js). */
+  icon3d: [
+    { key: 'icon', label: 'Icon', kind: 'icon', def: 'trophy' },
+    { key: 'move', label: 'Pieces lock together', kind: 'toggle', def: true, hint: 'Off: it stays whole; it still sways slowly.' }
+  ],
   link: [
     { key: 'device', label: 'Devices', kind: 'choice', def: 'real', options: [['real', 'Routers (real box)'], ['router', 'Routers (symbol)'], ['server', 'Servers']], hint: 'Real box: a rack-mount router with ports and lights. Symbol: a round body with crossed arrows, like the network diagram.' }
   ],
@@ -115,6 +131,7 @@ export const PARTS = {
 export function hasParts(kind){ return !!PARTS[kind]; }
 function one(s, v){
   if (s.kind === 'toggle') return v === false ? false : (v === true ? true : s.def);
+  if (s.kind === 'icon') return typeof v === 'string' && hasIcon(v) ? v : s.def;
   if (s.kind === 'choice') return s.options.some(function(o){ return o[0] === v; }) ? v : s.def;
   if (typeof v !== 'number' || !isFinite(v)) return s.def;
   return Math.min(s.max, Math.max(s.min, Math.round(v / s.step) * s.step));
@@ -142,6 +159,12 @@ const SLOTS = {
   stack: function(o){ return numbered(o.count, 'Plate').map(function(t, i){ return i === 0 ? t + ' (bottom)' : t; }); },
   scale: function(){ return ['Left pan', 'Right pan']; },
   volcano: function(){ return ['Crater', 'Conduit', 'Magma chamber', 'Ash cloud', 'Lava flow']; },
+  rocket: function(){ return ['Nose', 'Body', 'Fins', 'Engine']; },
+  bulb: function(){ return ['Above', 'Glass', 'Base']; },
+  target: function(){ return ['Target', 'Arrow']; },
+  dna: function(){ return ['Top', 'Middle', 'Bottom']; },
+  book: function(){ return ['Left page', 'Right page', 'Above']; },
+  solar: function(o){ return ['Sun'].concat(['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].slice(0, o.count)); },
   ring: function(o){ return numbered(o.count, 'Node').map(function(t, i){ return i === 0 ? t + ' (top)' : t; }); },
   network: function(){ return ['Center'].concat(numbered(8, 'Node').map(function(t, i){ return 'Node ' + (i + 2); })); },
   stages: function(o){ return numbered(o.count, 'Stage'); },

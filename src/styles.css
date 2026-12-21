@@ -964,3 +964,6 @@ body.audience #b-ov{display:none}
 .foot .linkish{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.9}
 .foot .linkish:hover,.foot .linkish:focus-visible{opacity:1;color:var(--accent)}
 #dlg ul.plain{margin:10px 0 6px;padding-left:20px;display:grid;gap:6px}
+/* The icon picker of an "Icon in 3D" (3D panel): a short scrolling grid. */
+.ed-i3{max-height:250px;overflow:auto;padding:2px}
+.ed-i3 button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--bg)}
