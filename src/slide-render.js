@@ -6,6 +6,7 @@
 import { esc } from './store.js';
 import { THEMES, themeLook, themeD3, themeIsDark } from './themes.js';
 import { iconSVG, iconLabel } from './icons.js';
+import { partsOf } from './parts.js';
 import { objectStill, objectStillAnchors } from './engine.js';
 import { OBJECT_BY_ID, objectView } from './objects.js';
 import { assetURL } from './assets.js';
@@ -85,7 +86,7 @@ function itemHTML(it, theme){
         const an = objectStillAnchors(p.kind, theme[p.color] || theme.accent, sw, sh, themeD3(theme), themeIsDark(theme), objectView(p), p.parts) || [];
         tags = tagsHTML(p.labels, an, it.w, it.h);
       }
-      return '<div class="u-item u-obj has-still' + (tags ? ' has-tags' : '') + '" data-item="' + it.id + '" style="' + box + '"><img src="' + url + '" alt="3D object: ' + esc(def.name) + '" draggable="false">' + tags + '</div>';
+      return '<div class="u-item u-obj has-still' + (tags ? ' has-tags' : '') + '" data-item="' + it.id + '" style="' + box + '"><img src="' + url + '" alt="3D object: ' + esc(def.name) + (p.kind === 'icon3d' ? ', ' + esc(iconLabel(partsOf(p.kind, p.parts).icon)) : '') + '" draggable="false">' + tags + '</div>';
     }
   }
   return '<div class="u-item u-obj" data-item="' + it.id + '" style="' + box + '"><span>3D · ' + esc(def ? def.name : p.kind) + '</span></div>';

@@ -17,7 +17,7 @@ import { addAsset, assetURL, assetMeta, assetsOf, hasAsset } from './assets.js';
 import { ENTRANCES, LOOPS, TEXT_FX, TRANSITIONS, EASES, DIRS, motionCSS, playItem, playText, resetText, playTransition, entranceMoves, entranceTurns, loopSizes, groupPivot } from './motion.js';
 import { THEME_GROUPS, themeSwatch, themeName, fillStills } from './theme-gallery.js';
 import { slideBox, LAYOUT_INFO, placeTags } from './slide-render.js';
-import { ICON_GROUPS, ICON_NOTICE, iconSVG, iconLabel, searchIcons } from './icons.js';
+import { ICON_GROUPS, ICON_NOTICE, hasIcon, iconSVG, iconLabel, searchIcons } from './icons.js';
 import { themeIssues } from './color.js';
 import { LANGS } from './code.js';
 import { CHART_KINDS } from './chart.js';
@@ -85,6 +85,7 @@ function build(){
     else if (t.matches('input[data-opr]')) setObjPart(t.dataset.opr, t.value, true);
     else if (t.matches('input[data-olab]')) setObjLabel(t.dataset.olab, t.value);
     else if (t.id === 'ed-icon-q'){ icQ = t.value; paintIcons(); }
+    else if (t.id === 'ed-i3-q'){ i3Q = t.value; paintIcon3(); }
     else if (t.matches('input[data-clabel]')) setConnLabel(t.value);
   });
   $('editor').addEventListener('change', function(e){
@@ -310,6 +311,7 @@ function drawFlyPanel(inn){
           const url = objectStill(o.id, accent, 160, 160);
           return '<button class="ed-obj" data-add="obj:' + o.id + '" title="' + esc(o.desc) + '">' + (url ? '<img src="' + url + '" alt="" draggable="false">' : '<span class="ph">3D</span>') + '<b>' + esc(o.name) + '</b></button>';
         }).join('') + '</div><p>Colors follow the deck theme; change one in the object toolbar.</p>';
+      paintIcon3();
     } else {
       inn.innerHTML = '<h4>Add a shape</h4><div class="ed-shapes">' +
         '<button data-add="rect" title="Rectangle"><i style="border-radius:0"></i>Rectangle</button>' +
@@ -450,6 +452,8 @@ function partsPanel(p){
   const list = PARTS[p.kind]; if (!list) return '';
   const v = partsOf(p.kind, p.parts);
   return '<p class="ed-fts ed-pth">Parts</p>' + list.map(function(s){
+    if (s.kind === 'icon') return '<div class="ed-ovr"><div class="h"><label for="ed-i3-q">' + s.label + '</label><output>' + esc(iconLabel(v[s.key])) + '</output></div>' +
+      '<input type="search" id="ed-i3-q" class="ed-icq" placeholder="heart, argent, école..." autocomplete="off" spellcheck="false" value="' + esc(i3Q) + '"><div class="ed-ics ed-i3" id="ed-i3-grid"></div><p class="ed-icm" id="ed-i3-msg" role="status"></p></div>';
     if (s.kind === 'choice') return '<div class="ed-ovr"><div class="h"><span>' + s.label + '</span></div><div class="ed-chips">' + s.options.map(function(c){ return '<button data-opt="' + s.key + '" data-v="' + c[0] + '" aria-pressed="' + (v[s.key] === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' + (s.hint ? '<p>' + s.hint + '</p>' : '') + '</div>';
     if (s.kind === 'toggle') return '<div class="ed-ovr"><div class="h"><span>' + s.label + '</span></div><div class="ed-chips"><button data-opt="' + s.key + '" data-v="1" aria-pressed="' + (v[s.key] === true) + '">On</button><button data-opt="' + s.key + '" data-v="0" aria-pressed="' + (v[s.key] === false) + '">Off</button></div>' + (s.hint ? '<p>' + s.hint + '</p>' : '') + '</div>';
     return '<div class="ed-ovr"><div class="h"><label for="ed-op-' + s.key + '">' + s.label + '</label><output id="ed-op-' + s.key + '-v">' + v[s.key] + s.unit + '</output></div>' +
@@ -496,6 +500,23 @@ function paintIcons(){
   grid.innerHTML = shown.map(function(n){ return '<button data-add="icon:' + n + '" title="' + esc(iconLabel(n)) + '" aria-label="Add the icon: ' + esc(iconLabel(n)) + '">' + iconSVG(n) + '</button>'; }).join('');
   msg.textContent = !list.length ? 'No icon for “' + q + '”. Try another word, or a group.' : (list.length > shown.length ? 'Showing 120 of ' + list.length + '. Type a word to narrow it down.' : '');
 }
+/* The icon of a selected "Icon in 3D" (21 Dec 2026): the same search, in the 3D panel. */
+let i3Q = '';
+function paintIcon3(){
+  const grid = $('ed-i3-grid'), it = selItem(); if (!grid || !it || it.type !== 'object3d') return;
+  const cur = partsOf(it.props.kind, it.props.parts).icon, list = searchIcons(i3Q.trim(), -1);
+  grid.innerHTML = list.map(function(n){ return '<button data-opt="icon" data-v="' + n + '" aria-pressed="' + (n === cur) + '" title="' + esc(iconLabel(n)) + '" aria-label="' + esc(iconLabel(n)) + '">' + iconSVG(n) + '</button>'; }).join('');
+  $('ed-i3-msg').textContent = list.length ? '' : 'No icon for “' + i3Q.trim() + '”. Try another word.';
+}
+/* A flat icon becomes the same icon in 3D, at the same place, in a box big enough to show it. */
+function iconTo3D(id){
+  change(function(d){
+    const list = d.slides[ed.at].items, i = list.findIndex(function(x){ return x.id === id; }); if (i < 0) return;
+    const o = list[i], w = Math.max(420, Math.round(Math.max(o.w, o.h) * 1.4)), x = clamp(Math.round(o.x + o.w / 2 - w / 2), 0, Math.max(0, 1920 - w)), y = clamp(Math.round(o.y + o.h / 2 - w / 2), 0, Math.max(0, 1080 - w));
+    const n = normItem({ id: o.id, type: 'object3d', x: x, y: y, w: w, h: w, props: { kind: 'icon3d', color: o.props.color, plays: 3, speed: 1, parts: { icon: o.props.name } } }); if (n) list[i] = n;
+  });
+  setSelection([id]);
+}
 /* The label on a selected arrow (design pass, 9 Dec 2026). Typing updates the slide; the toolbar is
    not redrawn, so the field keeps the keyboard. */
 function setConnLabel(raw){
@@ -507,7 +528,7 @@ function setConnLabel(raw){
 function setObjPart(key, raw, live){
   const it = selItem(); if (!it || it.type !== 'object3d' || !PARTS[it.props.kind]) return;
   const s = PARTS[it.props.kind].find(function(x){ return x.key === key; }); if (!s) return;
-  const v = s.kind === 'toggle' ? (raw === true || raw === '1') : s.kind === 'choice' ? (s.options.some(function(c){ return c[0] === raw; }) ? raw : s.def) : Math.min(s.max, Math.max(s.min, Math.round(+raw / s.step) * s.step)), id = it.id;
+  const v = s.kind === 'toggle' ? (raw === true || raw === '1') : s.kind === 'icon' ? (hasIcon(raw) ? raw : s.def) : s.kind === 'choice' ? (s.options.some(function(c){ return c[0] === raw; }) ? raw : s.def) : Math.min(s.max, Math.max(s.min, Math.round(+raw / s.step) * s.step)), id = it.id;
   change(function(d){
     const p = findItem(d, id).props, o = Object.assign({}, p.parts);
     if (v === s.def) delete o[key]; else o[key] = v;
@@ -1356,7 +1377,8 @@ function toolsHTML(it){
       '<span class="d"></span><button data-ip="natural" title="Give the box the video\'s own proportions">Original shape</button><button data-ip="replace" title="Replace the video">Replace</button>' + tail;
   }
   if (it.type === 'icon'){
-    return '<span class="lbl">' + esc(iconLabel(p.name)) + '</span><span class="d"></span>' + [['accent', 'Accent color'], ['fg', 'Text color'], ['muted', 'Secondary color']].map(function(c){ return '<button data-ip="color" data-v="' + c[0] + '" title="' + c[1] + '"' + pr(p.color === c[0]) + '>' + dot(c[0]) + '</button>'; }).join('') + tail;
+    return '<span class="lbl">' + esc(iconLabel(p.name)) + '</span><span class="d"></span>' + [['accent', 'Accent color'], ['fg', 'Text color'], ['muted', 'Secondary color']].map(function(c){ return '<button data-ip="color" data-v="' + c[0] + '" title="' + c[1] + '"' + pr(p.color === c[0]) + '>' + dot(c[0]) + '</button>'; }).join('') +
+      '<span class="d"></span><button data-ip="icon3d" title="Turn it into a 3D object">' + svg(ICON.obj) + 'Make it 3D</button>' + tail;
   }
   if (it.type === 'chart'){
     return '<button data-ip="editchart" title="Change the numbers (double-click or Enter)">' + svg('<path d="M3 13V8M8 13V3M13 13V6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>', 16) + 'Edit data</button>' +
@@ -1890,6 +1912,7 @@ function itemAction(act, v){
   const it = selItem(); if (!it) return;
   const id = it.id;
   if (act === 'del' && it.locked){ ui.toast(LOCKED); return; }
+  if (act === 'icon3d'){ if (it.locked) ui.toast(LOCKED); else iconTo3D(id); return; }
   if (act === 'del'){ ed.sel = null; change(function(d){ const a = d.slides[ed.at].items; a.splice(a.findIndex(function(i){ return i.id === id; }), 1); tidyGroups(a); }); return; }
   if (act === 'cstyle'){ if (painting) stopPainting(); else if (copyStyle(it)) startPainting(); return; }
   if (act === 'motion'){ ed.fly = 'motion'; draw(); return; }

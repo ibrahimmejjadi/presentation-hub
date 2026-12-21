@@ -17,6 +17,8 @@ import { FIELD_OBJECTS } from './scenes/fields.js';
 import { ARROW_OBJECTS } from './scenes/arrow.js';
 import { SUPERVISION_OBJECTS } from './scenes/supervision.js';
 import { EARTH_OBJECTS } from './scenes/earth.js';
+import { IDEA_OBJECTS } from './scenes/ideas.js';
+import { ICON_OBJECTS } from './scenes/icon3d.js';
 
 export const OBJECTS = [
   { id: 'core', name: 'Core', desc: 'A faceted core with panels orbiting it. A calm opener or section title.', build: buildHub, loop: 10, rest: 1 },
@@ -34,7 +36,7 @@ export const OBJECTS = [
    tower, security shield, terminal, vibe tower, gears. */
 /* Added after the coverage test, for fields outside IT (scenes/fields.js): people, globe,
    molecule, heart. */
-].concat(VIBE_OBJECTS, FIELD_OBJECTS, ARROW_OBJECTS, SUPERVISION_OBJECTS, EARTH_OBJECTS);
+].concat(VIBE_OBJECTS, FIELD_OBJECTS, ARROW_OBJECTS, SUPERVISION_OBJECTS, EARTH_OBJECTS, IDEA_OBJECTS, ICON_OBJECTS);
 export const OBJECT_BY_ID = {};
 OBJECTS.forEach(function(o){ OBJECT_BY_ID[o.id] = o; });
 
