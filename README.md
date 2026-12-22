@@ -38,7 +38,7 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 - **34 live 3D objects** (rocket, solar system, DNA, volcano, globe, network, padlock, gears, scales, heart, molecule...) with your own labels, colors, speed and angle
 - **Any of the 348 icons in 3D**: pick an icon, make it a solid object that moves
 - **Updates itself** (Windows, Setup version): click *Check for updates* at the bottom of the home page. The portable version opens the download page instead
-- **A slide editor**: text, shapes, 345 icons, charts, code blocks, images, videos, and arrows that stay attached to their boxes
+- **A slide editor**: text, shapes, 348 icons, charts, code blocks, images, videos, and arrows that stay attached to their boxes
 - **27 themes**, dark and light, that restyle the slides and the 3D together
 - **Motion**: entrances, loops, text effects, slide transitions, and answers that appear one click at a time
 - **Presenter view** on a second screen: notes, next slide, timer, pen and pointer, rehearsal with timing
