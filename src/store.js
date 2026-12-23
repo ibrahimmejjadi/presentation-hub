@@ -156,6 +156,29 @@ export function tidyGroups(items){
   items.forEach(function(i){ if (i.group && n[i.group] < 2) delete i.group; });
   return items;
 }
+/* Your changes to the template texts (1.5.2): place, width and look of one block of a layout, only
+   what differs from the theme. fmt[layout][block] = { x, y (moved by, in slide px), w, size, weight, align,
+   color, font, off }. Kept per layout, so each layout starts from its own default places. */
+export const FMT_BLOCKS = { cover: ['eyebrow', 'title', 'subtitle', 'rule'], 'title-points': ['title', 'points'], statement: ['title', 'subtitle'], end: ['title', 'subtitle'] };
+export function normFmt(f){
+  if (!f || typeof f !== 'object') return null;
+  const out = {};
+  Object.keys(FMT_BLOCKS).forEach(function(lay){
+    const L = f[lay]; if (!L || typeof L !== 'object') return;
+    FMT_BLOCKS[lay].forEach(function(k){
+      const v = L[k]; if (!v || typeof v !== 'object') return;
+      const o = {}, n = function(key, a, b){ const x = num(v[key], null, a, b); if (x !== null) o[key] = Math.round(x); };
+      n('x', -1920, 1920); n('y', -1080, 1080); if (!o.x) delete o.x; if (!o.y) delete o.y;
+      if (k === 'rule'){ if (v.off === true) o.off = true; }
+      else { n('w', 80, 1920); n('size', 12, 400); n('weight', 100, 900);
+        if (['left', 'center', 'right'].indexOf(v.align) >= 0) o.align = v.align;
+        if (['display', 'body', 'mono'].indexOf(v.font) >= 0) o.font = v.font; }
+      if (['fg', 'muted', 'accent'].indexOf(v.color) >= 0) o.color = v.color;
+      if (Object.keys(o).length){ out[lay] = out[lay] || {}; out[lay][k] = o; }
+    });
+  });
+  return Object.keys(out).length ? out : null;
+}
 export function normSlide(s){
   s = s && typeof s === 'object' ? s : {};
   const c = s.content && typeof s.content === 'object' ? s.content : {};
@@ -172,6 +195,7 @@ export function normSlide(s){
     if (td >= 200 && td !== 850) o.transDur = td;
   }
   if (TITLE_IDS.indexOf(s.titleFx) >= 0) o.titleFx = s.titleFx;
+  const fm = normFmt(s.fmt); if (fm) o.fmt = fm;
   return o;
 }
 export function normDeck(r){

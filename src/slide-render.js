@@ -39,10 +39,23 @@ export function themeStyle(t){
 }
 
 /* field(): one template text. data-f names the field so the editor can find and edit it (B3). */
-function field(tag, cls, name, value, ph, editing){
+function field(tag, cls, name, value, ph, editing, block){
   const empty = !value;
   if (empty && !editing) return '';
-  return '<' + tag + ' class="' + cls + (empty ? ' u-ph' : '') + '" data-f="' + name + '"' + (empty ? ' data-ph="' + esc(ph) + '"' : '') + '>' + lines(value) + '</' + tag + '>';
+  return '<' + tag + ' class="' + cls + (empty ? ' u-ph' : '') + '"' + (block || '') + ' data-f="' + name + '"' + (empty ? ' data-ph="' + esc(ph) + '"' : '') + '>' + lines(value) + '</' + tag + '>';
+}
+
+/* Your own place, width and look for a template block (store.js, normFmt), as inline style. The block
+   stays in the layout and is only shifted from its place, so the other texts do not jump. */
+export function fmtStyle(f, key){
+  if (!f) return '';
+  let c = f.x || f.y ? 'position:relative;left:' + (f.x || 0) + 'px;top:' + (f.y || 0) + 'px;' : '';
+  if (f.w) c += 'width:' + f.w + 'px;max-width:none;';
+  if (key === 'rule') return c + (f.color ? 'background:var(--t-' + f.color + ');' : '');
+  if (f.align) c += 'text-align:' + f.align + ';';
+  if (f.font) c += 'font-family:' + (f.font === 'mono' ? 'var(--f-mono)' : 'var(--t-f' + f.font.charAt(0) + ')') + ';';
+  if (key === 'points') return c + (f.size ? '--p-size:' + f.size + 'px;--p-dash:' + Math.round(22 + f.size * .7 - 2) + 'px;' : '') + (f.weight ? 'font-weight:' + f.weight + ';' : '') + (f.color ? '--p-color:var(--t-' + f.color + ');' : '');
+  return c + (f.size ? 'font-size:' + f.size + 'px;' : '') + (f.weight ? 'font-weight:' + f.weight + ';' : '') + (f.color ? 'color:var(--t-' + f.color + ');' : '');
 }
 
 function itemHTML(it, theme){
@@ -94,19 +107,20 @@ function itemHTML(it, theme){
 
 /* renderSlide(deck, slide, { editing }) -> HTML for a .us page (1920x1080, not scaled). */
 export function renderSlide(deck, s, opt){
-  const editing = !!(opt && opt.editing), ph = PLACEHOLDER[deck.lang] || PLACEHOLDER.FR, c = s.content, tfx = s.titleFx ? ' u-tfx' : '';
+  const editing = !!(opt && opt.editing), ph = PLACEHOLDER[deck.lang] || PLACEHOLDER.FR, c = s.content, F = (s.fmt && s.fmt[s.layout]) || {}, tfx = (s.titleFx ? ' u-tfx' : '') + (F.title && F.title.color ? ' u-fc' : '');
+  const B = function(key){ const st = fmtStyle(F[key], key); return ' data-fb="' + key + '"' + (st ? ' style="' + st + '"' : ''); };
   let h = '';
   if (s.layout === 'cover'){
-    h = field('p', 'u-eb', 'eyebrow', c.eyebrow, ph.eyebrow, editing) + field('h1', 'u-h1' + tfx, 'title', c.title, ph.title, editing) +
-      field('p', 'u-lead', 'subtitle', c.subtitle, ph.subtitle, editing) + '<div class="u-rule"></div>';
+    h = field('p', 'u-eb', 'eyebrow', c.eyebrow, ph.eyebrow, editing, B('eyebrow')) + field('h1', 'u-h1' + tfx, 'title', c.title, ph.title, editing, B('title')) +
+      field('p', 'u-lead', 'subtitle', c.subtitle, ph.subtitle, editing, B('subtitle')) + (F.rule && F.rule.off ? '' : '<div class="u-rule"' + B('rule') + '></div>');
   } else if (s.layout === 'title-points'){
     const pts = c.points.length ? c.points : (editing ? [''] : []);
-    h = field('h2', 'u-h2' + tfx, 'title', c.title, ph.title, editing) +
-      (pts.length ? '<ul class="u-pts">' + pts.map(function(x, i){ return field('li', 'u-pt', 'points.' + i, x, ph.point + ' ' + (i + 1), editing); }).join('') + '</ul>' : '');
+    h = field('h2', 'u-h2' + tfx, 'title', c.title, ph.title, editing, B('title')) +
+      (pts.length ? '<ul class="u-pts"' + B('points') + '>' + pts.map(function(x, i){ return field('li', 'u-pt', 'points.' + i, x, ph.point + ' ' + (i + 1), editing); }).join('') + '</ul>' : '');
   } else if (s.layout === 'statement'){
-    h = field('h1', 'u-h1 u-statement' + tfx, 'title', c.title, ph.title, editing) + field('p', 'u-lead', 'subtitle', c.subtitle, ph.subtitle, editing);
+    h = field('h1', 'u-h1 u-statement' + tfx, 'title', c.title, ph.title, editing, B('title')) + field('p', 'u-lead', 'subtitle', c.subtitle, ph.subtitle, editing, B('subtitle'));
   } else if (s.layout === 'end'){
-    h = field('h1', 'u-h1 u-end' + tfx, 'title', c.title, ph.title, editing) + field('p', 'u-lead', 'subtitle', c.subtitle, ph.subtitle, editing);
+    h = field('h1', 'u-h1 u-end' + tfx, 'title', c.title, ph.title, editing, B('title')) + field('p', 'u-lead', 'subtitle', c.subtitle, ph.subtitle, editing, B('subtitle'));
   }
   const center = s.layout === 'statement' || s.layout === 'end';
   /* Full themes add a background wash, a frame, a card around the text and a footer. */

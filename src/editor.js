@@ -16,7 +16,7 @@ import { themeD3, themeIsDark } from './themes.js';
 import { addAsset, assetURL, assetMeta, assetsOf, hasAsset } from './assets.js';
 import { ENTRANCES, LOOPS, TEXT_FX, TRANSITIONS, EASES, DIRS, motionCSS, playItem, playText, resetText, playTransition, entranceMoves, entranceTurns, loopSizes, groupPivot } from './motion.js';
 import { THEME_GROUPS, themeSwatch, themeName, fillStills } from './theme-gallery.js';
-import { slideBox, LAYOUT_INFO, placeTags } from './slide-render.js';
+import { slideBox, LAYOUT_INFO, placeTags, fmtStyle } from './slide-render.js';
 import { ICON_GROUPS, ICON_NOTICE, hasIcon, iconSVG, iconLabel, searchIcons } from './icons.js';
 import { themeIssues } from './color.js';
 import { LANGS } from './code.js';
@@ -51,7 +51,7 @@ const ICON = {
 const svg = function(p, vb){ return '<svg viewBox="0 0 ' + (vb || 20) + ' ' + (vb || 20) + '" fill="none" aria-hidden="true">' + p + '</svg>'; };
 const HISTORY = 100;
 /* The editor's own state. deck is a working copy; every change is saved back to the store. */
-const ed = { id: null, deck: null, at: 0, past: [], future: [], fly: null, notes: false, saveT: 0, built: false, ro: null, sel: null, multi: [], zoom: null };
+const ed = { id: null, deck: null, at: 0, past: [], future: [], fly: null, notes: false, saveT: 0, built: false, ro: null, sel: null, multi: [], fsel: null, zoom: null };
 
 /* ---------- open / close ---------- */
 function build(){
@@ -277,7 +277,8 @@ function drawFlyPanel(inn){
     inn.innerHTML = '<h4>Layout of this slide</h4><p>Your text is kept when you switch.</p><div class="ed-lays">' + LAYOUT_INFO.map(function(l){
       const demo = sampleSlide(l.id);
       return '<button class="ed-lay" data-lay="' + l.id + '" aria-pressed="' + (s.layout === l.id) + '">' + slideBox(ed.deck, demo, 108) + l.label + '</button>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' +
+      (blockFmt('rule').off && s.layout === 'cover' ? '<p style="margin-top:16px"><button class="btn btn-ghost sm" data-ed="show-rule">Show the accent line again</button></p>' : '');
   } else {
     if (ed.fly === 'text'){
       inn.innerHTML = '<h4>Text</h4><p><b>Click any text on the slide</b> to type in it: the eyebrow, the title, the subtitle or a point.</p>' +
@@ -864,7 +865,7 @@ function moveSlide(from, to){
     d.slides.splice(at, 0, s); ed.at = at;
   });
 }
-function go(i){ stopPreview(); stopPainting(); closeMenu(); ed.at = clamp(i, 0, ed.deck.slides.length - 1); ed.sel = null; ed.multi = []; draw(); }
+function go(i){ stopPreview(); stopPainting(); closeMenu(); ed.at = clamp(i, 0, ed.deck.slides.length - 1); ed.sel = null; ed.multi = []; ed.fsel = null; draw(); }
 
 /* ---------- text editing on the slide (B3) ----------
    Click a template text (eyebrow, title, subtitle, a point) and type in place. The element
@@ -905,6 +906,7 @@ function startEdit(el, x, y){
   if (editing && editing.el === el) return;
   if (editing) endEdit();
   const field = el.dataset.f;
+  ed.fsel = isPoint(field) ? 'points' : field; ed.sel = null; ed.multi = [];
   editing = { el: el, field: field, at: ed.at, sid: ed.deck.slides[ed.at].id };
   el.setAttribute('contenteditable', PLAIN ? 'plaintext-only' : 'true');
   el.setAttribute('spellcheck', 'true');
@@ -920,7 +922,7 @@ function startEdit(el, x, y){
     if (r && el.contains(r.startContainer)){ const s = getSelection(); s.removeAllRanges(); s.addRange(r); placed = true; }
   }
   if (!placed) caretTo(el, true);
-  showHint();
+  drawSelection(); showHint();
 }
 function endEdit(){
   if (!editing) return;
@@ -937,7 +939,7 @@ function onFieldInput(){
   const v = readText(el).slice(0, MAXLEN[isPoint(f) ? 'point' : f] || 400);
   el.classList.toggle('u-ph', !v);
   change(function(d){ setField(d, at, f, v); }, { merge: 'f:' + editing.sid + ':' + f, quiet: true });
-  refreshThumb(at); showHint();
+  refreshThumb(at); drawSelection(); showHint();
 }
 function onFieldPaste(e){
   if (PLAIN) return;
@@ -989,8 +991,11 @@ function showHint(){
     '<span><kbd>Shift</kbd>+<kbd>Enter</kbd>new line</span><span><kbd>Esc</kbd>done</span>';
   /* Positions are in the canvas content (it scrolls when zoomed in), kept inside the visible part. */
   const r = editing.el.getBoundingClientRect(), cr = c.getBoundingClientRect(), sl = c.scrollLeft, st = c.scrollTop;
-  h.style.left = Math.max(sl + 8, Math.min(r.left - cr.left + sl, sl + c.clientWidth - h.offsetWidth - 8)) + 'px';
-  h.style.top = Math.max(st + 8, r.top - cr.top + st - h.offsetHeight - 10) + 'px';
+  /* At the bottom of the visible canvas, or at its top when the text is down there: never on the slide's
+     other texts, and it lets clicks through. */
+  const low = r.bottom - cr.top > c.clientHeight - h.offsetHeight - 60;
+  h.style.left = sl + Math.max(8, (c.clientWidth - h.offsetWidth) / 2) + 'px';
+  h.style.top = (low ? st + 8 : st + c.clientHeight - h.offsetHeight - 8) + 'px';
 }
 function hideHint(){ const h = $('ed-hint'); if (h) h.remove(); }
 
@@ -1014,6 +1019,7 @@ function selectedIds(){ return ed.multi.length ? ed.multi.slice() : (ed.sel ? [e
 function setSelection(ids){
   const seen = {}, list = ids.filter(function(id){ if (seen[id] || !findItem(ed.deck, id)) return false; seen[id] = 1; return true; });
   ed.multi = list.length > 1 ? list : []; ed.sel = list.length === 1 ? list[0] : null;
+  if (list.length) ed.fsel = null;
   drawSelection();
 }
 /* The box an item covers on the slide, its rotation included (the same as x, y, w, h when it is
@@ -1414,7 +1420,7 @@ function autoOpenObj(){
 function drawSelection(){
   autoOpenObj();
   if (ed.fly === 'motion' || ed.fly === 'obj'){ const key = ed.fly + ':' + ed.at + ':' + selectedIds().join(); if (key !== lastMoKey){ lastMoKey = key; const fi = $('ed-fly-in'), top = fi.scrollTop; drawFly(); fi.scrollTop = top; } }
-  ['ed-sel', 'ed-tools'].forEach(function(id){ const n = $(id); if (n) n.remove(); });
+  ['ed-sel', 'ed-tools', 'ed-fsel'].forEach(function(id){ const n = $(id); if (n) n.remove(); });
   document.querySelectorAll('#ed-canvas .ed-guide, #ed-canvas .ed-msel, #ed-canvas .ed-measure, #ed-canvas .ed-mtag').forEach(function(n){ n.remove(); });
   const g = geom(), c = $('ed-canvas');
   if (ed.multi.length){
@@ -1423,7 +1429,8 @@ function drawSelection(){
     ed.sel = ms.length ? ms[0].id : null; ed.multi = [];
   }
   const it = selItem();
-  if (!it || !g){ if (ed.sel && !it) ed.sel = null; return; }
+  if (!it || !g){ if (ed.sel && !it) ed.sel = null; if (g && ed.fsel) drawBlock(g, c); return; }
+  ed.fsel = null;
   const s = document.createElement('div'); s.id = 'ed-sel'; if (itemEditing) s.classList.add('typing');
   s.style.cssText = 'left:' + (g.ox + it.x * g.k) + 'px;top:' + (g.oy + it.y * g.k) + 'px;width:' + (it.w * g.k) + 'px;height:' + (it.h * g.k) + 'px' + (it.rot ? ';transform:rotate(' + it.rot + 'deg)' : '');
   /* 3D objects are drawn upright by the 3D engine, so they have no rotate handle. */
@@ -1833,7 +1840,18 @@ function bindItems(){
       if (grp.length > 1){ setSelection(grp); beginMultiDrag(e, 'move'); return; }
       setSelection([el.dataset.item]); beginDrag(e, ed.sel, 'move'); return;
     }
-    if (ed.sel || ed.multi.length){ ed.sel = null; ed.multi = []; drawSelection(); }
+    /* A template text: a drag moves it, a click types in it (onClick). While typing in it, the mouse
+       selects words as usual, and the round button under the frame moves it. */
+    const fh = e.target.closest('#ed-fsel [data-fh]');
+    if (fh && ed.fsel){ beginBlock(e, ed.fsel, fh.dataset.fh); return; }
+    const fb = e.target.closest('.us [data-fb]');
+    if (fb){
+      if (editing && editing.el.contains(e.target)) return;
+      /* Only the words can be dragged; the empty rest of their line is the slide. */
+      const q = geom(), bx = q && document.querySelector('#ed-canvas .u-box').getBoundingClientRect(), w = q && blockRect(fb, q), px = q && (e.clientX - bx.left) / q.k;
+      if (q && px >= w.x - 24 && px <= w.x + w.w + 24){ beginBlock(e, fb.dataset.fb, 'move'); return; }
+    }
+    if (ed.sel || ed.multi.length || ed.fsel){ ed.sel = null; ed.multi = []; ed.fsel = null; drawSelection(); }
     beginMarquee(e, false);
   });
   c.addEventListener('contextmenu', function(e){
@@ -1909,6 +1927,7 @@ function addItem(kind, props){
   if (it.type === 'chart') openChartEditor(it.id);
 }
 function itemAction(act, v){
+  if (ed.fsel && !ed.sel){ blockAction(act, v); return; }
   const it = selItem(); if (!it) return;
   const id = it.id;
   if (act === 'del' && it.locked){ ui.toast(LOCKED); return; }
@@ -2139,11 +2158,143 @@ function endItemEdit(){
   }
 }
 
+/* ---------- moving and styling the template texts (1.5.2) ----------
+   ed.fsel is the selected block of the layout: eyebrow, title, subtitle, points or rule (the thin
+   line of the cover). It stays part of the layout; slide.fmt[layout][block] only holds what you
+   changed (store.js, normFmt), and "Default" removes it. Drag to move (same snapping as items: Ctrl
+   turns it off, Shift keeps a straight line), side handles for the width, the corner for the text size. */
+const BLOCK_NAME = { eyebrow: 'Small line', title: 'Title', subtitle: 'Subtitle', points: 'Points', rule: 'Accent line' };
+function blockEl(key){ return document.querySelector('#ed-canvas .us [data-fb="' + key + '"]'); }
+function blockFmt(key){ const s = ed.deck.slides[ed.at], L = s.fmt && s.fmt[s.layout]; return (L && L[key]) || {}; }
+/* The block's box on the slide. A title's own box is as wide as the layout allows; the frame and the
+   snapping use the width of the words, so a short title can really be centered. */
+function blockRect(el, g){
+  const r = el.getBoundingClientRect(), b = document.querySelector('#ed-canvas .u-box').getBoundingClientRect(), key = el.dataset.fb;
+  let l = r.left, w = r.width;
+  if (key !== 'points' && key !== 'rule' && !blockFmt(key).w && el.firstChild && !el.classList.contains('u-ph')){
+    const q = document.createRange(); q.selectNodeContents(el); const t = q.getBoundingClientRect();
+    if (t.width > 4){ l = Math.max(r.left, t.left); w = Math.min(r.right, t.right) - l; }
+  }
+  return { x: (l - b.left) / g.k, y: (r.top - b.top) / g.k, w: w / g.k, h: r.height / g.k };
+}
+/* Change some values of a block; a value of null goes back to the theme's. */
+function setBlock(key, part, opt){
+  change(function(d){
+    const s = d.slides[ed.at], all = s.fmt || {}, L = all[s.layout] || {}, f = Object.assign({}, L[key], part);
+    Object.keys(f).forEach(function(k){ if (f[k] === null || f[k] === false || ((k === 'x' || k === 'y') && !f[k])) delete f[k]; });
+    if (typeof f.x === 'number') f.x = clamp(Math.round(f.x), -1920, 1920);
+    if (typeof f.y === 'number') f.y = clamp(Math.round(f.y), -1080, 1080);
+    if (Object.keys(f).length) L[key] = f; else delete L[key];
+    if (Object.keys(L).length) all[s.layout] = L; else delete all[s.layout];
+    if (Object.keys(all).length) s.fmt = all; else delete s.fmt;
+  }, opt);
+}
+/* What the block looks like now: your values, or the ones the theme gives it. */
+function blockLook(key){
+  const f = blockFmt(key), el = blockEl(key), t = el && key === 'points' ? el.querySelector('.u-pt') || el : el, cs = t ? getComputedStyle(t) : null;
+  const al = cs ? cs.textAlign : 'left';
+  return { size: f.size || (cs ? Math.round(parseFloat(cs.fontSize)) : 40), weight: f.weight || (cs ? +cs.fontWeight || 400 : 400), align: f.align || (al === 'center' || al === 'right' ? al : 'left'),
+    font: f.font || (key === 'title' ? 'display' : (key === 'eyebrow' ? 'mono' : 'body')), color: f.color || { eyebrow: 'accent', title: 'fg', subtitle: 'muted', points: 'muted', rule: 'accent' }[key] };
+}
+function blockTools(key){
+  const p = blockLook(key), changed = Object.keys(blockFmt(key)).length, pr = function(c){ return ' aria-pressed="' + !!c + '"'; };
+  const colors = ['fg', 'muted', 'accent'].map(function(r){ return '<button data-ip="color" data-v="' + r + '" title="' + { fg: 'Text', muted: 'Secondary text', accent: 'Accent' }[r] + ' color"' + pr(p.color === r) + '>' + dot(r) + '</button>'; }).join('');
+  const tail = '<span class="d"></span><button data-ip="reset" title="Back to the place and look of the layout"' + (changed ? '' : ' disabled') + '>Default</button><button data-ip="del" title="' + (key === 'rule' ? 'Hide this line' : 'Delete this text') + ' (Del)">' + svg(ICON.del, 16) + '</button>';
+  if (key === 'rule') return colors + tail;
+  const al = function(v, title, d){ return '<button data-ip="align" data-v="' + v + '" title="' + title + '"' + pr(p.align === v) + '>' + svg('<path d="' + d + '" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>', 16) + '</button>'; };
+  return '<span class="seg"><button data-ip="font" data-v="display"' + pr(p.font === 'display') + '>Display</button><button data-ip="font" data-v="body"' + pr(p.font === 'body') + '>Body</button><button data-ip="font" data-v="mono"' + pr(p.font === 'mono') + '>Mono</button></span>' +
+    '<span class="d"></span><span class="num"><button data-ip="size" data-v="-" title="Smaller">−</button><input type="number" data-ipn="size" min="12" max="400" value="' + p.size + '" aria-label="Text size"><button data-ip="size" data-v="+" title="Larger">+</button></span>' +
+    '<button data-ip="weight" title="Bold"' + pr(p.weight >= 600) + '><b>B</b></button><span class="d"></span>' + colors + '<span class="d"></span>' +
+    al('left', 'Align left', 'M3 4h10M3 8h6M3 12h8') + al('center', 'Center', 'M3 4h10M5 8h6M4 12h8') + al('right', 'Align right', 'M3 4h10M7 8h6M5 12h8') + tail;
+}
+function groupRect(g){
+  let y1 = Infinity, y2 = -Infinity;
+  document.querySelectorAll('#ed-canvas .us [data-fb]').forEach(function(el){ const r = blockRect(el, g); y1 = Math.min(y1, r.y); y2 = Math.max(y2, r.y + r.h); });
+  return { y1: y1, y2: y2 };
+}
+function drawBlock(g, c){
+  const key = ed.fsel, el = blockEl(key); if (!el){ ed.fsel = null; return; }
+  const r = blockRect(el, g), pad = key === 'rule' ? 10 : 6, s = document.createElement('div'); s.id = 'ed-fsel';
+  s.style.cssText = 'left:' + (g.ox + r.x * g.k - pad) + 'px;top:' + (g.oy + r.y * g.k - pad) + 'px;width:' + (r.w * g.k + pad * 2) + 'px;height:' + (r.h * g.k + pad * 2) + 'px';
+  s.innerHTML = (key === 'rule' ? '' : '<span class="h-w" data-fh="w" title="Width"></span><span class="h-e" data-fh="e" title="Width"></span><span class="h-se" data-fh="se" title="Text size"></span>') +
+    '<span class="h-move" data-fh="move" title="Move (or drag the text). Ctrl: no snapping">' + svg('<path d="M8 2v12M2 8h12M8 2L6.3 3.7M8 2l1.7 1.7M8 14l-1.7-1.7M8 14l1.7-1.7M2 8l1.7-1.7M2 8l1.7 1.7M14 8l-1.7-1.7M14 8l-1.7 1.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>', 16) + '</span>';
+  c.appendChild(s); drawGuides(g, c);
+  /* The texts of a layout are stacked, so the toolbar goes above all of them (or below all of them):
+     over the selected one only, it would cover the text above it. */
+  const all = groupRect(g);
+  placeTools(blockTools(key), BLOCK_NAME[key], r.x, all.y1 - pad / g.k, all.y2 - all.y1 + pad * 2 / g.k, g, c, 34);
+}
+function beginBlock(e, key, mode){
+  const g = geom(), el = blockEl(key), c = $('ed-canvas'); if (!g || !el) return;
+  const f0 = Object.assign({}, blockFmt(key)), r0 = blockRect(el, g), size0 = blockLook(key).size, sx = e.clientX, sy = e.clientY, mk = 'fdrag:' + key + ':' + Date.now();
+  const mid = getComputedStyle(el.parentNode).alignItems === 'center';
+  let moved = false;
+  if (e.target.closest('#ed-fsel')) e.preventDefault();
+  const move = function(ev){
+    if (!moved){
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      moved = true; if (editing) editing.el.blur();
+      ed.sel = null; ed.multi = []; ed.fsel = key; getSelection().removeAllRanges(); document.body.classList.add('ed-noselect');
+      try { c.setPointerCapture(e.pointerId); } catch(err) {}
+    }
+    const dx = (ev.clientX - sx) / g.k, dy = (ev.clientY - sy) / g.k, part = {};
+    if (mode === 'move'){
+      const l = lockAxis(ev, dx, dy), r = { x: r0.x + l[0], y: r0.y + l[1], w: r0.w, h: r0.h }; guides = [];
+      if (!noSnap(ev)){
+        const v = { x: r.x, y: r.y }; guides = snapRect(r, 'move', [], g.k);
+        if (ev.shiftKey){ if (l[1] === 0){ r.y = v.y; guides = guides.filter(function(q){ return q.axis === 'x'; }); } else { r.x = v.x; guides = guides.filter(function(q){ return q.axis === 'y'; }); } }
+      }
+      /* A corner of the text always stays on the slide, so it can be taken back. */
+      r.x = clamp(r.x, 60 - r.w, 1860); r.y = clamp(r.y, 40 - r.h, 1040);
+      part.x = (f0.x || 0) + r.x - r0.x; part.y = (f0.y || 0) + r.y - r0.y;
+    } else if (mode === 'se'){
+      part.size = clamp(Math.round(size0 * Math.max(.1, (r0.h + dy) / r0.h, (r0.w + dx) / r0.w)), 12, 400);
+      if (dx < 0 || dy < 0) part.size = clamp(Math.round(size0 * Math.max(.1, Math.min((r0.h + Math.min(dy, 0)) / r0.h, (r0.w + Math.min(dx, 0)) / r0.w))), 12, 400);
+    } else {
+      /* Centered layouts grow on both sides; the others from the side you hold. */
+      const d = mode === 'e' ? dx : -dx, w = clamp(r0.w + 4 + d * (mid ? 2 : 1), 80, 1920);
+      part.w = Math.round(w); if (mode === 'w' && !mid) part.x = (f0.x || 0) - (w - r0.w);
+    }
+    setBlock(key, part, { merge: mk, quiet: true });
+    const n = blockEl(key); if (n) n.style.cssText = fmtStyle(blockFmt(key), key);
+    drawSelection();
+  };
+  const up = function(){
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    guides = []; document.body.classList.remove('ed-noselect');
+    if (moved){ lastMerge = null; swallowClick = true; setTimeout(function(){ swallowClick = false; }, 0); refreshThumb(ed.at); drawSelection(); }
+    else if (key === 'rule' || mode !== 'move' || e.target.closest('#ed-fsel')){ ed.sel = null; ed.multi = []; ed.fsel = key; drawSelection(); }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+function blockAction(act, v){
+  const key = ed.fsel, p = blockLook(key);
+  if (act === 'reset'){ change(function(d){ const s = d.slides[ed.at], L = s.fmt && s.fmt[s.layout]; if (!L) return; delete L[key]; if (!Object.keys(L).length) delete s.fmt[s.layout]; if (!Object.keys(s.fmt).length) delete s.fmt; }); return; }
+  if (act === 'del'){
+    ed.fsel = null;
+    if (key === 'rule') setBlock('rule', { off: true });
+    else change(function(d){ const ct = d.slides[ed.at].content; if (key === 'points') ct.points = []; else ct[key] = ''; });
+    ui.toast('Removed. Ctrl + Z brings it back'); return;
+  }
+  if (act === 'font' || act === 'align' || act === 'color'){
+    const q = {}, f = blockFmt(key); q[act] = v;
+    /* Centering or right-aligning needs a width: the whole text area of the slide, so the words go to
+       its middle or its right side. */
+    if (act === 'align' && !f.w && key !== 'points' && getComputedStyle(blockEl(key).parentNode).alignItems !== 'center' && v !== 'left') q.w = f.x ? Math.round(blockEl(key).offsetWidth) : 1640;
+    if (act === 'align' && v === 'left' && f.w === 1640) q.w = null;
+    setBlock(key, q);
+  }
+  else if (act === 'weight') setBlock(key, { weight: p.weight >= 600 ? 400 : (p.font === 'display' ? 800 : 700) });
+  else if (act === 'size'){ const st = p.size < 40 ? 2 : (p.size < 100 ? 4 : 10); setBlock(key, { size: clamp(p.size + (v === '+' ? st : -st), 12, 400) }, { merge: 'fsize:' + key }); }
+  else if (act === 'size-set'){ const n = Math.round(+v); if (isFinite(n) && n) setBlock(key, { size: clamp(n, 12, 400) }); }
+}
+
 /* ---------- events ---------- */
 function onClick(e){
   const t = e.target;
   const sa = t.closest('[data-sa]');
   if (sa){ e.stopPropagation(); const i = +sa.closest('[data-go]').dataset.go; if (sa.dataset.sa === 'dup') dupSlide(i); else delSlide(i); return; }
+  if (swallowClick && t.closest('#ed-canvas')){ swallowClick = false; return; }
   const fe = t.closest('#ed-canvas [data-f]'); if (fe){ startEdit(fe, e.clientX, e.clientY); return; }
   const g = t.closest('[data-go]'); if (g){ go(+g.dataset.go); return; }
   if (swallowClick && t.closest('#ed-canvas')){ swallowClick = false; return; }
@@ -2172,6 +2323,7 @@ function onClick(e){
   const a = t.closest('[data-ed]'); if (!a) return;
   const act = a.dataset.ed;
   if (act === 'hub'){ location.hash = 'hub'; }
+  else if (act === 'show-rule') setBlock('rule', { off: null });
   else if (act === 'undo') undo();
   else if (act === 'redo') redo();
   else if (act === 'add') addSlide();
@@ -2219,7 +2371,9 @@ function bindDrag(){
   });
 }
 document.addEventListener('keydown', function(e){
-  if (view.mode !== 'editor') return;
+  /* A key already handled (Enter or Backspace in a text being typed, which can redraw the slide under
+     the event) must not also act on the selection. */
+  if (view.mode !== 'editor' || e.defaultPrevented) return;
   const typing = e.target.closest && e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && !typing && k === 'z' && !e.shiftKey){ e.preventDefault(); undo(); return; }
@@ -2254,6 +2408,14 @@ document.addEventListener('keydown', function(e){
     if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); multiAction('del'); return; }
     if (mod && k === 'd'){ e.preventDefault(); multiAction('dup'); return; }
     if (e.key === 'Escape'){ setSelection([]); return; }
+  }
+  /* A template text is selected (and not being typed in). */
+  if (ed.fsel && !ed.sel){
+    const step = e.shiftKey ? 10 : 1, nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key], key = ed.fsel;
+    if (nudge){ e.preventDefault(); const f = blockFmt(key); setBlock(key, { x: (f.x || 0) + nudge[0], y: (f.y || 0) + nudge[1] }, { merge: 'fnudge:' + key }); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); blockAction('del'); return; }
+    if (e.key === 'Enter' && !e.target.closest('button')){ const el = blockEl(key), t = el && (el.matches('[data-f]') ? el : el.querySelector('[data-f]')); if (t){ e.preventDefault(); startEdit(t); } return; }
+    if (e.key === 'Escape'){ ed.fsel = null; drawSelection(); return; }
   }
   /* With a text box or shape selected, keys act on it (B5). */
   if (ed.sel && selItem()){
