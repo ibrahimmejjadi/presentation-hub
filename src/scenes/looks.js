@@ -96,7 +96,7 @@ export function lookBuild(def, d3, color, renderer, parts){
       /* The few colors some builders set directly. */
       const m = o.material, hex = m.color.getHexString();
       if (hex === pulse) m.color.copy(C(d3.pulse));
-      else if (m.isMeshStandardMaterial && (hex === dark1 || hex === dark2)){ m.color.copy(C(d3.glossy.color)); m.metalness = d3.glossy.metalness; m.roughness = d3.glossy.roughness; }
+      else if (m.isMeshStandardMaterial && !m.userData.own && (hex === dark1 || hex === dark2)){ m.color.copy(C(d3.glossy.color)); m.metalness = d3.glossy.metalness; m.roughness = d3.glossy.roughness; }
     }
   });
   if (dirs[0]){ dirs[0].color.copy(C(d3.key[0])); dirs[0].intensity = d3.key[1]; }

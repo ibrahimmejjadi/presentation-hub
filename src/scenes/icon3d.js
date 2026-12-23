@@ -63,15 +63,11 @@ function cut(name){
   CUT[name] = parts;
   return parts;
 }
-export function buildIcon3D(P, parts0){
-  P = P || palette();
-  const o = partsOf('icon3d', parts0);
-  const b = base(P), g = b.g, parts = cut(o.icon), turn = new THREE.Group(), pieces = []; g.add(turn);
-  const add = function(list, mat, from){ list.forEach(function(q, i){ const m = new THREE.Mesh(q.geo, mat); turn.add(m); pieces.push({ m: m, c: q.c, from: from, i: i, n: list.length }); }); };
-  add(parts.body, P.MAT.glossy, -1); add(parts.frame, P.MAT.accent, 1);
-  g.rotation.set(.16, 0, 0);
+/* The motion shared with Picture in 3D: the pieces fly in and lock together, one full turn, then rest.
+   pieces: [{ m (mesh), c (its place), from (-1 from behind, 1 from the front), i, n (its number of how many) }] */
+export function lockTogether(b, turn, pieces, move){
   b.update = function(t){
-    const u = o.move ? (t % 8) / 8 : .86, out = easeIO((u - .94) / .06);
+    const u = move ? (t % 8) / 8 : .86, out = easeIO((u - .94) / .06);
     pieces.forEach(function(p){
       const s = p.from < 0 ? 0 : .05 + .12 * p.i / Math.max(1, p.n), k = easeOut((u - s) / .16) * (1 - out);
       p.m.position.set(p.c.x * (1 + (1 - k) * .5), p.c.y * (1 + (1 - k) * .5), p.c.z + p.from * (1 - k) * 1.5);
@@ -80,6 +76,15 @@ export function buildIcon3D(P, parts0){
     turn.rotation.y = -.42 + easeIO(clamp((u - .3) / .42, 0, 1)) * Math.PI * 2 + Math.sin(t * .7) * .12 * b.live;
     turn.position.y = Math.sin(t * 1.1) * .04 * b.live;
   };
+}
+export function buildIcon3D(P, parts0){
+  P = P || palette();
+  const o = partsOf('icon3d', parts0);
+  const b = base(P), g = b.g, parts = cut(o.icon), turn = new THREE.Group(), pieces = []; g.add(turn);
+  const add = function(list, mat, from){ list.forEach(function(q, i){ const m = new THREE.Mesh(q.geo, mat); turn.add(m); pieces.push({ m: m, c: q.c, from: from, i: i, n: list.length }); }); };
+  add(parts.body, P.MAT.glossy, -1); add(parts.frame, P.MAT.accent, 1);
+  g.rotation.set(.16, 0, 0);
+  lockTogether(b, turn, pieces, o.move);
   return b;
 }
 export const ICON_OBJECTS = [

@@ -100,7 +100,7 @@ function create(o){
    private   the author's own build, with private decks inside: the public Setup is another program. */
 function init(guarded, electron, getWin){
   const app = electron.app, pkg = require('../package.json');
-  const mode = process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : (app.isPackaged && pkg.publicBuild === true ? 'setup' : 'private');
+  const mode = !app.isPackaged || pkg.publicBuild !== true ? 'private' : (process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'setup');
   const up = create({
     version: app.getVersion(), canInstall: mode === 'setup', tmp: app.getPath('temp'),
     fetch: function(u, q){ return electron.net.fetch(u, q); },
