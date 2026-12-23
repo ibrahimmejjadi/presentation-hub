@@ -42,9 +42,9 @@ export function buildVolcano(P, parts){
   const chamber = new THREE.Shape(); chamber.absellipse(0, -.9, .95, .4, 0, Math.PI * 2, false, 0);
   const chamberG = slab(chamber, D + .12, chamberMat, false, P); v.add(chamberG);
   /* The conduit fills from the bottom: its pivot is at its foot. */
-  const CH = 2.0, conGeo = new THREE.BoxGeometry(.2, CH, D + .12); conGeo.translate(0, CH / 2, 0);
+  const CH = 1.9, conGeo = new THREE.BoxGeometry(.2, CH, D + .12); conGeo.translate(0, CH / 2, 0);
   const conduit = new THREE.Mesh(conGeo, lava); conduit.position.y = -.76; v.add(conduit);
-  const conduitFrame = new THREE.Mesh(new THREE.BoxGeometry(.29, CH + .02, D + .06), P.MAT.dim); conduitFrame.position.y = -.76 + CH / 2; v.add(conduitFrame);
+  const conduitFrame = new THREE.Mesh(new THREE.BoxGeometry(.29, CH, D + .09), P.MAT.dim); conduitFrame.position.y = -.76 + CH / 2; v.add(conduitFrame);
   /* Lava running down the right and the left slope, drawn from the crater outward. */
   const flowOf = function(sign, reach, rad){
     const pts = []; for (let i = 0; i <= 10; i++){ const x = sign * (CR + .04 + (reach - CR) * i / 10); pts.push(new THREE.Vector3(x, surface(x) + .05, D / 2 + .07)); }
@@ -52,10 +52,10 @@ export function buildVolcano(P, parts){
     v.add(mesh); return { geo: geo, n: 48, mesh: mesh };
   };
   const flows = [flowOf(1, 1.7, .07), flowOf(-1, 1.15, .055)];
-  /* The ash cloud: soft balls that rise, grow and fade while the wind carries them to the right. */
+  /* The ash cloud: solid round puffs that rise, grow, then shrink away while the wind carries them to the right. */
   const NP = o.ash ? 16 : 0, puffs = [], puffGeo = new THREE.SphereGeometry(1, 18, 12);
   for (let i = 0; i < NP; i++){
-    const mat = P.MAT.ice.clone(); mat.transparent = true; mat.opacity = 0; mat.roughness = .95; mat.emissiveIntensity = .08;
+    const mat = P.MAT.ice.clone(); mat.roughness = 1; mat.metalness = 0; mat.emissiveIntensity = .12;
     const mesh = new THREE.Mesh(puffGeo, mat); mesh.visible = false; v.add(mesh); puffs.push({ mesh: mesh, mat: mat, seed: (i * 7919 % 97) / 97 });
   }
   v.position.y = -.72; g.rotation.set(.1, 0, 0); g.scale.setScalar(.98);
@@ -85,8 +85,8 @@ export function buildVolcano(P, parts){
       const birth = .46 + i * .018, age = (u - birth) / .34 * (1 + p.seed * .15);
       if (age <= 0 || age >= 1 || cool < .05){ p.mesh.visible = false; return; }
       const e = easeOut(age), x = (p.seed - .5) * .3 + e * (.55 + p.seed * .9) + age * age * .55, y = RIM + .05 + e * 1.2 + p.seed * .1, z = (p.seed - .5) * .35;
-      p.mesh.visible = true; p.mesh.position.set(x, y, z); p.mesh.scale.setScalar(.1 + e * (.3 + p.seed * .1));
-      p.mat.opacity = Math.min(1, age * 7) * (1 - Math.pow(age, 1.6)) * .85 * cool; maxUp = Math.max(maxUp, e);
+      p.mesh.visible = true; p.mesh.position.set(x, y, z); p.mesh.scale.setScalar(Math.max(.001, (.1 + e * (.22 + p.seed * .08)) * Math.min(1, age * 5) * Math.min(1, (1 - age) * 3) * cool));
+      maxUp = Math.max(maxUp, e);
     });
     plumeUp = maxUp;
     v.rotation.y = Math.sin(t * .35) * .5 * b.live - .15;
