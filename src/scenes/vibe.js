@@ -102,7 +102,7 @@ export function buildPrompt(P, parts){
   return b;
 }
 
-/* ---- Code tower: blocks stack into a tower; then one block slides out and the top wobbles, as in
+/* ---- Stable tower (id "tower"): blocks stack into a tower; then one block slides out and the top wobbles, as in
    code nobody understands. Rests as a whole tower. Loop 8 s. ---- */
 export function buildTower(P, parts){
   P = P || palette();
@@ -460,7 +460,7 @@ export function buildGears(P, parts){
   return b;
 }
 
-/* ---- Vibe tower: the same blocks as the engineered tower, but piled up with no plan. Each block
+/* ---- Unstable tower (id "vibe-tower"): the same blocks as the stable one, but piled up with no plan. Each block
    lands off-center and at an odd angle, and the pile leans. Then one block is pulled out, as with
    the engineered tower, and here the whole tower shakes and collapses into rubble on the ground.
    Rests as the rubble. Loop 8 s. A seeded random, so the pile is messy but the same every time. ---- */
@@ -521,9 +521,9 @@ export const VIBE_PREVIEW = [];
 export const VIBE_OBJECTS = [
   { id: 'scale', name: 'Balance scale', desc: 'YES on one side, NO on the other; it weighs, then settles level. For debates and comparisons.', build: buildScale, loop: 8, rest: 1 },
   { id: 'prompt', name: 'Prompt to code', desc: 'A chat bubble sends a stream into a code window, where the lines write themselves.', build: buildPrompt, loop: 7, rest: .9 },
-  { id: 'tower', name: 'Engineered tower', desc: 'Blocks stack into a neat, planned tower; one is tested by sliding it out, and the tower holds. How an engineer builds a system.', build: buildTower, loop: 8, rest: .72 },
+  { id: 'tower', name: 'Stable tower', desc: 'Blocks stack into a neat tower; one is slid out as a test, and the tower holds. Strength, a solid plan, good method.', build: buildTower, loop: 8, rest: .72 },
   { id: 'shield', name: 'Security shield', desc: 'An arrow cracks the shield; smoke and a virus carrying code pass through tiny holes. Vulnerability, security risk.', build: buildShieldCrack, loop: 7, rest: .8 },
   { id: 'terminal', name: 'Terminal', desc: 'A screen types its lines with a blinking cursor. Code, programming, commands.', build: buildTerminal, loop: 6, rest: .85 },
-  { id: 'vibe-tower', name: 'Vibe tower', desc: 'The same blocks, piled up with no plan: they land crooked and the pile leans. When one block is pulled out, the whole tower collapses. How a system can look when it is built without a background.', build: buildVibeTower, loop: 8, rest: .84 },
+  { id: 'vibe-tower', name: 'Unstable tower', desc: 'Blocks piled with no plan: they land crooked and the pile leans, and pulling one block out brings it all down. Fragility, risk, no method.', build: buildVibeTower, loop: 8, rest: .84 },
   { id: 'gears', name: 'Gears', desc: 'Three gears mesh and turn, then slow to a stop. Engineering, how parts work together.', build: buildGears, loop: 6, rest: 1 }
 ];

@@ -71,8 +71,8 @@ Presentation Hub is an offline app that presents slides with live 3D objects. Yo
 | `orbits` | A sphere of points with orbits. A calm closing, the universe. |
 | `scale` | A balance. Debate, for and against, comparison, justice. |
 | `prompt` | A chat bubble turns into code. AI, programming. |
-| `tower` | A neat tower where one block is tested. Solid method, engineering. |
-| `vibe-tower` | A crooked pile that collapses. A fragile system, no method. |
+| `tower` | Stable tower: neat, one block is tested and it holds. Strength, good method. |
+| `vibe-tower` | Unstable tower: a crooked pile that collapses. Fragility, risk, no method. |
 | `shield` | A shield cracked by an arrow, with a virus. Vulnerability, attack. |
 | `terminal` | A screen that types lines. Commands, code. |
 | `gears` | Gears that mesh. Mechanisms, working together. |
