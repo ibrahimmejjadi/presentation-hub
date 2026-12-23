@@ -336,6 +336,9 @@ button.card.add:hover{border-color:var(--accent)}
 #ed-fsel .h-se{left:100%;top:100%;cursor:nwse-resize}
 #ed-fsel .h-move{left:50%;top:calc(100% + 18px);width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:grid;place-items:center;color:var(--accent);cursor:move;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #ed-fsel .h-move svg{width:14px;height:14px}
+/* Handles are small to look at but easy to hit; over a text's grab area the cursor is the move cross. */
+#ed-fsel span::after,#ed-sel span::after{content:"";position:absolute;inset:-7px}
+#ed-canvas.ed-can-move,#ed-canvas.ed-can-move .u-box,#ed-canvas.ed-can-move .u-box *{cursor:move!important}
 .ed-canvas .u-box .us{pointer-events:auto}
 .ed-hint{pointer-events:none;position:absolute;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
 .ed-hint kbd{font-size:11px;padding:1px 5px;margin-right:4px}

@@ -1844,16 +1844,20 @@ function bindItems(){
        selects words as usual, and the round button under the frame moves it. */
     const fh = e.target.closest('#ed-fsel [data-fh]');
     if (fh && ed.fsel){ beginBlock(e, ed.fsel, fh.dataset.fh); return; }
-    const fb = e.target.closest('.us [data-fb]');
-    if (fb){
-      if (editing && editing.el.contains(e.target)) return;
-      /* Only the words can be dragged; the empty rest of their line is the slide. */
-      const q = geom(), bx = q && document.querySelector('#ed-canvas .u-box').getBoundingClientRect(), w = q && blockRect(fb, q), px = q && (e.clientX - bx.left) / q.k;
-      if (q && px >= w.x - 24 && px <= w.x + w.w + 24){ beginBlock(e, fb.dataset.fb, 'move'); return; }
-    }
+    /* The text itself and a band around it (blockAt), so no one has to aim at a thin border. */
+    const hit = blockAt(e.clientX, e.clientY);
+    if (editing && editing.el.contains(e.target) && (!hit || hit.inside)) return;
+    if (hit){ if (!hit.inside) e.preventDefault(); beginBlock(e, hit.key, 'move'); return; }
     if (ed.sel || ed.multi.length || ed.fsel){ ed.sel = null; ed.multi = []; ed.fsel = null; drawSelection(); }
     beginMarquee(e, false);
   });
+  /* The move cursor says that a drag from here moves the text. */
+  c.addEventListener('pointermove', function(e){
+    if (e.buttons) return;
+    const t = e.target, hit = !t.closest('#ed-tools,#ed-fsel span,#ed-sel,.us [data-item]') && blockAt(e.clientX, e.clientY);
+    c.classList.toggle('ed-can-move', !!hit && !(hit.inside && editing && editing.el.contains(t)));
+  });
+  c.addEventListener('pointerleave', function(){ c.classList.remove('ed-can-move'); });
   c.addEventListener('contextmenu', function(e){
     /* While typing, the browser's own menu stays (spelling, paste as text). */
     if (e.target.closest('[contenteditable]:not([contenteditable="false"])')) return;
@@ -2212,6 +2216,19 @@ function groupRect(g){
   document.querySelectorAll('#ed-canvas .us [data-fb]').forEach(function(el){ const r = blockRect(el, g); y1 = Math.min(y1, r.y); y2 = Math.max(y2, r.y + r.h); });
   return { y1: y1, y2: y2 };
 }
+/* The template text under the pointer, or within GRAB screen px of it. Inside one beats near one;
+   between equals, the selected one wins. */
+const GRAB = 14;
+function blockAt(x, y){
+  const g = geom(), box = document.querySelector('#ed-canvas .u-box'); if (!g || !box) return null;
+  const b = box.getBoundingClientRect(); let best = null;
+  box.querySelectorAll('.us [data-fb]').forEach(function(el){
+    const r = blockRect(el, g), l = b.left + r.x * g.k, t = b.top + r.y * g.k, key = el.dataset.fb;
+    const d = Math.hypot(Math.max(l - x, 0, x - l - r.w * g.k), Math.max(t - y, 0, y - t - r.h * g.k));
+    if (d <= GRAB && (!best || d < best.d || (d === best.d && key === ed.fsel))) best = { key: key, d: d, inside: d === 0 };
+  });
+  return best;
+}
 function drawBlock(g, c){
   const key = ed.fsel, el = blockEl(key); if (!el){ ed.fsel = null; return; }
   const r = blockRect(el, g), pad = key === 'rule' ? 10 : 6, s = document.createElement('div'); s.id = 'ed-fsel';
@@ -2263,7 +2280,10 @@ function beginBlock(e, key, mode){
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     guides = []; document.body.classList.remove('ed-noselect');
     if (moved){ lastMerge = null; swallowClick = true; setTimeout(function(){ swallowClick = false; }, 0); refreshThumb(ed.at); drawSelection(); }
-    else if (key === 'rule' || mode !== 'move' || e.target.closest('#ed-fsel')){ ed.sel = null; ed.multi = []; ed.fsel = key; drawSelection(); }
+    else if (key === 'rule' || mode !== 'move' || e.target.closest('#ed-fsel') || !el.contains(e.target)){
+      if (editing && !el.contains(editing.el)) editing.el.blur();
+      ed.sel = null; ed.multi = []; ed.fsel = key; drawSelection();
+    }
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
