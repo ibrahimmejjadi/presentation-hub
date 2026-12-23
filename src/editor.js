@@ -276,7 +276,7 @@ function drawFlyPanel(inn){
   if (ed.fly === 'layouts'){
     inn.innerHTML = '<h4>Layout of this slide</h4><p>Your text is kept when you switch.</p><div class="ed-lays">' + LAYOUT_INFO.map(function(l){
       const demo = sampleSlide(l.id);
-      return '<button class="ed-lay" data-lay="' + l.id + '" aria-pressed="' + (s.layout === l.id) + '">' + slideBox(ed.deck, demo, 120) + l.label + '</button>';
+      return '<button class="ed-lay" data-lay="' + l.id + '" aria-pressed="' + (s.layout === l.id) + '">' + slideBox(ed.deck, demo, 108) + l.label + '</button>';
     }).join('') + '</div>';
   } else {
     if (ed.fly === 'text'){
