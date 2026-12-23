@@ -323,6 +323,7 @@ This shows one item of each kind, not a layout (they would cover each other).
 - `"click":1` on an item (not on a 3D object) hides it until the first press of Next.
 - Transitions: fade, push, cover, rise, zoom, blur, wipe, iris, flip, split, cube, door, curtain, blinds. Entrances: fade, rise, drop, slide, pop, zoom, blur, wipe, flip, bloom.
 - Simpler slides without coordinates: `"layout"` can be `cover`, `title-points`, `statement` or `end`, with `"content":{"eyebrow":"","title":"","subtitle":"","points":["",""]}`. They look plain: prefer `blank` slides.
+- A slide may hold `"fmt"`: how the author moved or restyled those layout texts in the editor (place as an offset, width, size, weight, align, colour role, font). When you edit an existing deck, keep it as it is.
 - The JSON must be valid: double quotes, no comments, no comma after the last element.
 
 ## 8. Before you give the file

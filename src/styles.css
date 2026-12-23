@@ -251,9 +251,9 @@ button.card.add:hover{border-color:var(--accent)}
 .us .u-lead{margin:0;font-size:40px;line-height:1.35;color:var(--t-muted);max-width:1300px}
 .us .u-rule{width:140px;height:3px;background:var(--t-accent)}
 .us .u-pts{list-style:none;margin:6px 0 0;padding:0;max-width:1300px}
-.us .u-pt{position:relative;font-size:38px;line-height:1.4;color:var(--t-muted);padding:22px 0 22px 46px;border-top:1px solid color-mix(in srgb, var(--t-muted) 28%, transparent)}
+.us .u-pt{position:relative;font-size:var(--p-size,38px);line-height:1.4;color:var(--p-color,var(--t-muted));padding:22px 0 22px 46px;border-top:1px solid color-mix(in srgb, var(--t-muted) 28%, transparent)}
 .us .u-pt:last-child{border-bottom:1px solid color-mix(in srgb, var(--t-muted) 28%, transparent)}
-.us .u-pt::before{content:"";position:absolute;left:0;top:46px;width:18px;height:3px;background:var(--t-accent)}
+.us .u-pt::before{content:"";position:absolute;left:0;top:var(--p-dash,46px);width:18px;height:3px;background:var(--t-accent)}
 /* Full themes (themes.js): background wash, frame, card around the text, footer, gradient title.
    Sizes in cqw scale with the 1920 px slide. The Classic themes have none of this. */
 .us.u-look{container-type:inline-size}
@@ -275,6 +275,9 @@ button.card.add:hover{border-color:var(--accent)}
 /* ...and the title itself stops painting it while split: otherwise the browser paints a slice of the
    letters a second time (a small dash above the first letter, or a cropped ghost while letters move). */
 .us.u-grad :is(.u-h1,.u-h2):has(.m-w,.m-bw){background:none}
+/* A title with its own color (1.5.2) is plain, without the theme's gradient. */
+.us.u-grad .u-fc,.us.u-grad .u-fc:has(.m-w,.m-bw),.us.u-grad .u-fc :is(.m-w,.m-ch,.m-in,.m-bw>:first-child):not(:has(*)):not(.m-code){background:none;-webkit-background-clip:border-box;background-clip:border-box}
+.us.u-grad .u-fc :is(.m-w,.m-ch,.m-in,.m-bw>:first-child):not(:has(*)):not(.m-code){color:inherit}
 .us .u-item{position:absolute;box-sizing:border-box}
 .us .u-text{white-space:pre-wrap;line-height:1.25;overflow-wrap:break-word}
 .us .u-f-display{font-family:var(--t-fd)}
@@ -323,12 +326,23 @@ button.card.add:hover{border-color:var(--accent)}
 .us.u-editing [data-f]:hover{outline-color:color-mix(in srgb, var(--t-accent) 35%, transparent)}
 .us.u-editing [data-f].is-editing{outline-color:var(--t-accent);caret-color:var(--t-accent)}
 .us.u-editing [data-f].is-editing:focus{outline-style:solid}
+/* Moving and styling a template text (1.5.2): the thin accent line gets a larger area to grab. */
+.us.u-editing .u-rule{position:relative;cursor:move}
+.us.u-editing .u-rule::after{content:"";position:absolute;inset:-22px -12px}
+#ed-fsel{position:absolute;z-index:2;box-sizing:border-box;border:1.5px solid var(--accent);border-radius:3px;pointer-events:none}
+#ed-fsel span{position:absolute;pointer-events:auto;width:11px;height:11px;margin:-6px 0 0 -6px;background:#fff;border:1.5px solid var(--accent);border-radius:3px;box-sizing:border-box;touch-action:none}
+#ed-fsel .h-e{left:100%;top:50%;cursor:ew-resize}
+#ed-fsel .h-w{left:0;top:50%;cursor:ew-resize}
+#ed-fsel .h-se{left:100%;top:100%;cursor:nwse-resize}
+#ed-fsel .h-move{left:50%;top:calc(100% + 18px);width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:grid;place-items:center;color:var(--accent);cursor:move;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#ed-fsel .h-move svg{width:14px;height:14px}
 .ed-canvas .u-box .us{pointer-events:auto}
-.ed-hint{position:absolute;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.ed-hint{pointer-events:none;position:absolute;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
 .ed-hint kbd{font-size:11px;padding:1px 5px;margin-right:4px}
 
 /* ================= Editor (Canva style) ================= */
 body.editor-mode{overflow:hidden}
+body.ed-noselect{user-select:none;-webkit-user-select:none}
 /* Rows: top bar, slide, notes (no height while closed), slide strip. Each part has its own row, so a
    closed notes panel never leaves an empty band under the strip. */
 #editor{position:fixed;inset:0;z-index:4;display:grid;grid-template-columns:64px auto minmax(0,1fr);grid-template-rows:56px minmax(0,1fr) auto 132px;background:var(--bg)}
