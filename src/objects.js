@@ -19,6 +19,9 @@ import { SUPERVISION_OBJECTS } from './scenes/supervision.js';
 import { EARTH_OBJECTS } from './scenes/earth.js';
 import { IDEA_OBJECTS } from './scenes/ideas.js';
 import { ICON_OBJECTS } from './scenes/icon3d.js';
+import { CUTAWAY_OBJECTS } from './scenes/cutaway.js';
+import { WORLD_OBJECTS } from './scenes/world.js';
+import { TOPIC_OBJECTS } from './scenes/topics.js';
 
 export const OBJECTS = [
   { id: 'core', name: 'Core', desc: 'A faceted core with panels orbiting it. A calm opener or section title.', build: buildHub, loop: 10, rest: 1 },
@@ -36,9 +39,22 @@ export const OBJECTS = [
    tower, security shield, terminal, vibe tower, gears. */
 /* Added after the coverage test, for fields outside IT (scenes/fields.js): people, globe,
    molecule, heart. */
-].concat(VIBE_OBJECTS, FIELD_OBJECTS, ARROW_OBJECTS, SUPERVISION_OBJECTS, EARTH_OBJECTS, IDEA_OBJECTS, ICON_OBJECTS);
+].concat(VIBE_OBJECTS, FIELD_OBJECTS, ARROW_OBJECTS, SUPERVISION_OBJECTS, EARTH_OBJECTS, IDEA_OBJECTS, ICON_OBJECTS, CUTAWAY_OBJECTS, WORLD_OBJECTS, TOPIC_OBJECTS);
 export const OBJECT_BY_ID = {};
 OBJECTS.forEach(function(o){ OBJECT_BY_ID[o.id] = o; });
+/* The 3D panel shows the objects in these groups (1.6.0); one that is in no group comes last. */
+const GROUPS = [
+  ['Ideas and methods', 'core ring gyro gears morph orbits target bulb rocket book arrow scale stages assembly escalation tower vibe-tower stack bars'],
+  ['Computers and networks', 'network link clocks padlock shield terminal prompt backup globe'],
+  ['Space and Earth', 'solar eclipse black-hole earthquake volcano water-cycle'],
+  ['Life and health', 'heart heart-cut antibodies dna molecule leaf bee people'],
+  ['Everyday life', 'engine tajine oven smoke bell tuning loan wall pitch crossroads']
+];
+export const OBJECT_GROUPS = (function(){
+  const seen = {}, out = GROUPS.map(function(g){ return { name: g[0], list: g[1].split(' ').filter(function(id){ return OBJECT_BY_ID[id]; }).map(function(id){ seen[id] = 1; return OBJECT_BY_ID[id]; }) }; });
+  out.push({ name: 'More', list: OBJECTS.filter(function(o){ return !seen[o.id]; }) });
+  return out.filter(function(g){ return g.list.length; });
+})();
 
 /* The view settings of a 3D object on a slide (Phase 4a), from its props, for the engine:
    { yaw, pitch (degrees), zoom (1 = 100%), rest (fraction of the loop where it stops), spin }.

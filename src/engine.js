@@ -263,6 +263,8 @@ function stillKey(kind, color, w, h, look, dark, view, parts){
   w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h));
   return kind + '|' + (color || '') + '|' + (look ? look.id : '') + (!look && dark === false ? '|light' : '') + '|' + w + 'x' + h + '|' + viewSig(view) + '|' + (parts ? JSON.stringify(parts) : '');
 }
+/* Whether that picture is already made (the 3D panel shows it at once, and draws the others one by one). */
+export function hasStill(kind, color, w, h){ return !!stills[stillKey(kind, color, w, h)]; }
 export function objectStill(kind, color, w, h, look, dark, view, parts){
   if (!renderer || !OBJECT_BY_ID[kind]) return '';
   w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h));

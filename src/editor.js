@@ -7,9 +7,9 @@
    Every change goes through change(), which records an undo step, redraws and saves. */
 import { $, clamp } from './util.js';
 import { view } from './view.js';
-import { setScene, showObjects, hideObjects, objectsMoving, objectStill } from './engine.js';
+import { setScene, showObjects, hideObjects, objectsMoving, objectStill, hasStill } from './engine.js';
 import { openDeck } from './deck.js';
-import { OBJECTS, OBJECT_BY_ID, objectView, defaultPose } from './objects.js';
+import { OBJECTS, OBJECT_GROUPS, OBJECT_BY_ID, objectView, defaultPose } from './objects.js';
 import { PARTS, partsOf, labelSlots, LABEL_MAX } from './parts.js';
 import { Store, ui, clone, uid, esc, normDeck, normSlide, normItem, tidyGroups, saveDeck, FONTS, THEMES, addPreset, deletePreset, exportPresets } from './store.js';
 import { themeD3, themeIsDark } from './themes.js';
@@ -86,6 +86,7 @@ function build(){
     else if (t.matches('input[data-olab]')) setObjLabel(t.dataset.olab, t.value);
     else if (t.id === 'ed-icon-q'){ icQ = t.value; paintIcons(); }
     else if (t.id === 'ed-i3-q'){ i3Q = t.value; paintIcon3(); }
+    else if (t.id === 'ed-obj-q'){ objQ = t.value; findObjects(); }
     else if (t.matches('input[data-clabel]')) setConnLabel(t.value);
   });
   $('editor').addEventListener('change', function(e){
@@ -308,11 +309,11 @@ function drawFlyPanel(inn){
       const accent = ed.deck.theme.accent, so = selItem();
       inn.innerHTML = presetList('object') + (so && so.type === 'object3d' ? objViewPanel(so) : '') +
         '<h4>3D objects</h4><p>Click one to place it. While presenting it moves without end (P pauses). While you edit you see its stop pose; <b>Play</b> in its toolbar shows the animation.</p>' +
-        '<div class="ed-objs">' + OBJECTS.map(function(o){
-          const url = objectStill(o.id, accent, 160, 160);
-          return '<button class="ed-obj" data-add="obj:' + o.id + '" title="' + esc(o.desc) + '">' + (url ? '<img src="' + url + '" alt="" draggable="false">' : '<span class="ph">3D</span>') + '<b>' + esc(o.name) + '</b></button>';
-        }).join('') + '</div><p>Colors follow the deck theme; change one in the object toolbar.</p>';
-      paintIcon3();
+        '<input type="search" id="ed-obj-q" class="ed-icq" placeholder="heart, network, bread..." autocomplete="off" spellcheck="false" aria-label="Search 3D objects" value="' + esc(objQ) + '"><p class="ed-icm" id="ed-obj-msg" role="status"></p>' +
+        OBJECT_GROUPS.map(function(g){ return '<section class="ed-objg"><p class="ed-fts">' + esc(g.name) + '</p><div class="ed-objs">' + g.list.map(function(o){
+          return '<button class="ed-obj" data-add="obj:' + o.id + '" data-find="' + esc((o.id + ' ' + o.name + ' ' + o.desc + ' ' + g.name).toLowerCase()) + '" title="' + esc(o.desc) + '">' + (hasStill(o.id, accent, 160, 160) ? '<img src="' + objectStill(o.id, accent, 160, 160) + '" alt="" draggable="false">' : '<span class="ph">3D</span>') + '<b>' + esc(o.name) + '</b></button>';
+        }).join('') + '</div></section>'; }).join('') + '<p>Colors follow the deck theme; change one in the object toolbar.</p>';
+      paintIcon3(); findObjects(); paintObjects(accent);
     } else {
       inn.innerHTML = '<h4>Add a shape</h4><div class="ed-shapes">' +
         '<button data-add="rect" title="Rectangle"><i style="border-radius:0"></i>Rectangle</button>' +
@@ -445,6 +446,26 @@ function objViewDone(){
   lastMerge = null; refreshThumb(ed.at);
   const it = selItem(), r = document.querySelector('#ed-fly-in [data-ovr]');
   if (r && it) r.disabled = !objectView(it.props) && !it.props.parts;
+}
+/* The pictures of the 3D panel are drawn one per frame (1.6.0): more than fifty at once froze it. A
+   picture made before comes back at once (engine.js keeps them). */
+let objQ = '', objRun = 0;
+function paintObjects(accent){
+  const run = ++objRun, next = function(){
+    if (run !== objRun) return;
+    const b = document.querySelector('#ed-fly-in .ed-objg:not([hidden]) .ed-obj:not([hidden]) .ph') || document.querySelector('#ed-fly-in .ed-obj .ph'); if (!b) return;
+    const url = objectStill(b.parentNode.dataset.add.slice(4), accent, 160, 160);
+    if (url){ const im = document.createElement('img'); im.src = url; im.alt = ''; im.draggable = false; b.replaceWith(im); } else b.className = '';
+    requestAnimationFrame(next);
+  };
+  requestAnimationFrame(next);
+}
+function findObjects(){
+  const words = objQ.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+  document.querySelectorAll('#ed-fly-in .ed-objg').forEach(function(g){
+    let any = false; g.querySelectorAll('.ed-obj').forEach(function(b){ const ok = words.every(function(w){ return b.dataset.find.indexOf(w) >= 0; }); b.hidden = !ok; if (ok){ any = true; n++; } }); g.hidden = !any;
+  });
+  const m = $('ed-obj-msg'); if (m) m.textContent = words.length ? (n ? n + (n === 1 ? ' object' : ' objects') : 'No object found. Try another word, or Icon in 3D.') : '';
 }
 /* Settings for the object's parts (Phase 4b, parts.js): only for the objects that have them
    (Growth bars, Layer stack, Gyroscope in this pilot). Same rules as the view sliders. A setting

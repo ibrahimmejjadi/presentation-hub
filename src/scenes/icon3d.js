@@ -35,7 +35,7 @@ function strokeShapes(path, w){
   return out;
 }
 /* body and frame: lists of { geo, c (center) }, in scene units, centered on the drawing's own box. */
-function cut(name){
+export function cut(name){
   if (CUT[name]) return CUT[name];
   const paths = new SVGLoader().parse(iconSVG(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/currentColor/g, '#000').replace(/M[\d.]+,[\d.]+h0Z/g, ''))   /* h0Z: an empty piece left in one drawing (chat) */.paths;
   const solid = function(path, depth, bevel){
