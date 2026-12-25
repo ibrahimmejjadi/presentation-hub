@@ -126,7 +126,42 @@ export const PARTS = {
     { key: 'count', label: 'Orbits', kind: 'range', min: 1, max: 4, step: 1, def: 4, unit: '' },
     { key: 'points', label: 'Points', kind: 'range', min: 500, max: 3000, step: 250, def: 1500, unit: '' },
     { key: 'move', label: 'Orbits turn', kind: 'toggle', def: true }
-  ]
+  ],
+  /* ---- 25 Dec 2026 (scenes/cutaway.js, world.js, topics.js) ---- */
+  'heart-cut': [{ key: 'move', label: 'Heart beats', kind: 'toggle', def: true, hint: 'Off: it rests between two beats.' }],
+  engine: [{ key: 'move', label: 'Engine runs', kind: 'toggle', def: true, hint: 'Off: it stops at the start of the power stroke.' }],
+  leaf: [{ key: 'move', label: 'Everything moves', kind: 'toggle', def: true, hint: 'Off: a still picture.' }],
+  tajine: [
+    { key: 'lift', label: 'The lid lifts', kind: 'toggle', def: false, hint: 'On: the tajine is closed, then the lid lifts and shows the dish. Off: it is cut open.' },
+    { key: 'move', label: 'Steam moves', kind: 'toggle', def: true, hint: 'Off: a still picture.' }
+  ],
+  'water-cycle': [{ key: 'move', label: 'The water moves', kind: 'toggle', def: true, hint: 'Off: it stops while it rains.' }],
+  smoke: [{ key: 'move', label: 'The smoke comes down', kind: 'toggle', def: true, hint: 'Off: it stops with the person bent low.' }],
+  oven: [{ key: 'move', label: 'Loaves go in and out', kind: 'toggle', def: true, hint: 'Off: the bread is baked and out.' }],
+  eclipse: [
+    { key: 'tilt', label: 'Tilted orbit', kind: 'toggle', def: false, hint: 'On: the shadow passes above, then below, then hits the Earth: why an eclipse is rare.' },
+    { key: 'move', label: 'The Moon moves', kind: 'toggle', def: true, hint: 'Off: it stops in the middle of the eclipse.' }
+  ],
+  'black-hole': [
+    { key: 'merge', label: 'Two that merge', kind: 'toggle', def: false, hint: 'On: two black holes circle, join and send ripples.' },
+    { key: 'move', label: 'Matter falls in', kind: 'toggle', def: true, hint: 'Off: a still picture.' }
+  ],
+  earthquake: [
+    { key: 'trace', label: 'Seismograph', kind: 'toggle', def: true, hint: 'The strip with the line that jumps.' },
+    { key: 'move', label: 'The ground slips', kind: 'toggle', def: true, hint: 'Off: it stops after the slip.' }
+  ],
+  pitch: [{ key: 'move', label: 'Players move', kind: 'toggle', def: true, hint: 'Off: it stops when the gap is open.' }],
+  crossroads: [
+    { key: 'kind', label: 'Shape', kind: 'choice', def: 'cross', options: [['cross', 'Crossroads'], ['round', 'Roundabout']], hint: 'Crossroads: the car on the right goes first. Roundabout: the car that enters waits. Traffic keeps to the right.' },
+    { key: 'move', label: 'Cars move', kind: 'toggle', def: true, hint: 'Off: the cars wait.' }
+  ],
+  bell: [{ key: 'move', label: 'The bell rings', kind: 'toggle', def: true, hint: 'Off: it hangs still, with its sound around it.' }],
+  tuning: [{ key: 'move', label: 'Waves fall into step', kind: 'toggle', def: true, hint: 'Off: they are all in step.' }],
+  bee: [{ key: 'move', label: 'The bee dances', kind: 'toggle', def: true, hint: 'Off: it hovers in one place.' }],
+  antibodies: [{ key: 'move', label: 'Antibodies arrive', kind: 'toggle', def: true, hint: 'Off: the germ is covered.' }],
+  wall: [{ key: 'move', label: 'The panel falls', kind: 'toggle', def: true, hint: 'Off: the wall is open.' }],
+  backup: [{ key: 'move', label: 'Disaster and rebuilding', kind: 'toggle', def: true, hint: 'Off: it stops after the disaster.' }],
+  loan: [{ key: 'move', label: 'Payments arrive', kind: 'toggle', def: true, hint: 'Off: three payments are made.' }]
 };
 export function hasParts(kind){ return !!PARTS[kind]; }
 function one(s, v){
@@ -170,7 +205,26 @@ const SLOTS = {
   stages: function(o){ return numbered(o.count, 'Stage'); },
   people: function(o){ return numbered(o.count, 'Person'); },
   globe: function(o){ return numbered(o.count, 'Place'); },
-  molecule: function(o){ return numbered(o.shape === 'water' ? 3 : (o.shape === 'ring' ? 12 : 5), 'Atom'); }
+  molecule: function(o){ return numbered(o.shape === 'water' ? 3 : (o.shape === 'ring' ? 12 : 5), 'Atom'); },
+  'heart-cut': function(){ return ['Right atrium', 'Right ventricle', 'Left atrium', 'Left ventricle', 'Aorta']; },
+  engine: function(){ return ['Spark plug', 'Intake', 'Exhaust', 'Piston', 'Connecting rod', 'Crankshaft']; },
+  leaf: function(){ return ['Light', 'Water', 'CO2', 'Oxygen', 'Sugar']; },
+  tajine: function(){ return ['Lid', 'Steam', 'Drops', 'Dish', 'Fire']; },
+  'water-cycle': function(){ return ['Evaporation', 'Cloud', 'Rain', 'River', 'Sea']; },
+  smoke: function(){ return ['Smoke', 'Person', 'Exit']; },
+  oven: function(){ return ['Oven', 'Loaves']; },
+  eclipse: function(){ return ['Sun', 'Moon', 'Earth', 'Shadow']; },
+  earthquake: function(){ return ['Focus', 'Surface', 'Fault', 'Waves']; },
+  pitch: function(){ return ['Attackers', 'Defenders', 'The gap']; },
+  bell: function(){ return ['Bell', 'Sound']; },
+  tuning: function(){ return ['Reference', 'The others']; },
+  bee: function(){ return ['Bee', 'Honeycomb']; },
+  antibodies: function(){ return ['Germ', 'Antibody']; },
+  wall: function(){ return ['Wall', 'Opening']; },
+  backup: function(){ return ['Server', 'Near copy', 'Far copy']; },
+  loan: function(){ return ['Debt', 'Last payment', 'First payment']; },
+  'black-hole': function(o){ return o.merge ? ['Black hole', 'Ripples'] : ['Black hole', 'Disc', 'Matter']; },
+  crossroads: function(o){ return o.kind === 'round' ? ['In the ring', 'Entering'] : ['First', 'Second', 'Third']; }
 };
 export const LABEL_MAX = 40;
 export function labelSlots(kind, rawParts){ return SLOTS[kind] ? SLOTS[kind](partsOf(kind, rawParts)) : []; }
