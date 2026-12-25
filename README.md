@@ -92,16 +92,15 @@ npm run desktop:build   the Windows app, in release/
 
 ## License
 
-Free to use, change and share, at school, at home or at work. **What you cannot do without asking me first is make money with it:** not with the app, and not by selling presentations made with it. Your own texts, pictures and ideas stay yours.
+Free to use, change and share, at school, at home or at work. **The one thing you cannot do is sell it.** The presentations you make are yours.
 
 | Allowed | Not allowed without asking me first |
 |---|---|
 | Using it in class, at work or in a talk | Selling the app or copies of it |
-| Making and sharing presentations for free | Selling presentations made with it, or making them for others for money |
-| Sharing the app for free | Putting it inside a product you sell |
-| Changing it and sharing your version for free | A paid website or service that runs it |
-| | Paid support or training that depends on it |
+| Making and sharing decks, for free or for money | Putting it inside a product you sell |
+| Sharing the app for free | A paid website or service that runs it |
+| Changing it and sharing your version for free | Paid support or training that depends on it |
 
-Want to do one of the right-hand things? [Contact me first](https://github.com/ibrahimmejjadi/presentation-hub/issues) before you start. I may say yes, even for free, but without my written yes the answer is no.
+Want to do one of the right-hand things? [Contact me first](https://github.com/ibrahimmejjadi/presentation-hub/issues) and we will agree on the terms.
 
-The full legal text is in [LICENSE](LICENSE): the MIT license with the Commons Clause, which removes the right to sell, and one more condition about presentations. The fonts, the icons, Three.js and Electron have their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The full legal text is in [LICENSE](LICENSE): the MIT license with the Commons Clause, which removes the right to sell. The fonts, the icons, Three.js and Electron have their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
