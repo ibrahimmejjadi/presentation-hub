@@ -7,6 +7,7 @@ import { updateDialogHTML, openUpdates, updateAct } from './update.js';
 import { fmt, thumbHTML, renderNextUp } from './hub.js';
 import { slideBoxFit, fitBoxes } from './slide-render.js';
 import { parseOutline, outlineSlides, OUTLINE_EXAMPLE } from './outline.js';
+import { AI_BOX, readAiAnswer, resetAiBox, aiThemeByHand } from './from-ai.js';
 import { Store, ui, THEMES, esc, uid, clone, normDeck, starterDeck, saveDeck, deleteDeck, exportDeck, backupAll, importText, folderAction, folderLabel, paintStatus } from './store.js';
 import { THEME_GROUPS, themeSwatch, themeName, fillStills } from './theme-gallery.js';
 import { startExport, CAN_IMAGES } from './export.js';
@@ -56,7 +57,7 @@ export function renderLibrary(){
 export let dlgKind = null, dlgData = null, toastT = 0;
 export function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove('on'); }, 3200); }
 export function openDialog(kind, data){
-  dlgKind = kind; dlgData = data || {};
+  dlgKind = kind; dlgData = data || {}; resetAiBox();
   let h = '';
   if (kind === 'new' || kind === 'rename'){
     const d = dlgData.deck, isNew = kind === 'new';
@@ -66,9 +67,9 @@ export function openDialog(kind, data){
       '<div class="field"><label for="f-module">Module or course</label><input id="f-module" maxlength="60" autocomplete="off" value="' + esc(d ? d.module : '') + '" placeholder="e.g. Biology"></div></div>';
     if (isNew){
       h += '<div class="field"><label for="f-lang">Slide language</label><select id="f-lang"><option value="FR">French</option><option value="EN">English</option></select></div>' +
-        /* Start from (feature 7 after Phase 4): the three ready slides, or my outline. */
+        /* Start from (feature 7 after Phase 4): the three ready slides, my outline, or an AI's answer (from-ai.js). */
         '<div class="field"><span class="legend" id="lg-start">Start from</span><div class="seg-pick" role="radiogroup" aria-labelledby="lg-start">' +
-        '<label><input type="radio" name="f-start" value="ready" checked> Three ready slides</label><label><input type="radio" name="f-start" value="outline"> My outline</label></div>' +
+        '<label><input type="radio" name="f-start" value="ready" checked> Three ready slides</label><label><input type="radio" name="f-start" value="outline"> My outline</label><label><input type="radio" name="f-start" value="ai"> From an AI</label></div>' + AI_BOX +
         '<div id="f-outline-box" hidden><textarea id="f-outline" rows="9" maxlength="20000" spellcheck="true" aria-label="Outline" placeholder="' + esc(OUTLINE_EXAMPLE) + '"></textarea>' +
         '<p class="hint"># deck title · ## a slide · - a point · &gt; your notes. A plain line starts a slide; an indented line is a point. <span id="f-outline-n"></span></p></div></div>' +
         '<div class="field"><span class="legend" id="lg-theme">Theme</span><div class="themes tg-scroll" role="radiogroup" aria-labelledby="lg-theme">' +
@@ -111,6 +112,8 @@ document.addEventListener('submit', function(e){
   let title = $('f-title').value.trim();
   const fromOutline = dlgKind === 'new' && document.querySelector('input[name="f-start"]:checked') && document.querySelector('input[name="f-start"]:checked').value === 'outline';
   if (!title && fromOutline) title = parseOutline($('f-outline').value).title;
+  const fromAi = dlgKind === 'new' && !!document.querySelector('input[name="f-start"][value="ai"]:checked');
+  if (fromAi){ createFromAi(title); return; }
   if (!title){ $('f-title').focus(); toast('Give the deck a title'); return; }
   const date = $('f-date').value, module = $('f-module').value.trim();
   if (dlgKind === 'new'){
@@ -133,6 +136,23 @@ document.addEventListener('submit', function(e){
     saveDeck(normDeck(d)); closeDialog(); toast('Saved');
   }
 });
+/* The AI's slides in a new deck. The title typed by hand wins over the AI's. */
+let making = false;
+async function createFromAi(title){
+  if (making) return; making = true;
+  try {
+    const th = document.querySelector('input[name="f-theme"]:checked'), preset = th ? th.value : 'studio';
+    const date = $('f-date').value, module = $('f-module').value.trim();
+    const r = await readAiAnswer($('f-ai').value, aiThemeByHand() ? preset : '');
+    if (dlgKind !== 'new') return;
+    if (!r){ $('f-ai').focus(); toast('Paste the answer of the AI first'); return; }
+    const name = (title || r.deck.title).slice(0, 120);
+    const d = starterDeck({ title: name, date: date, module: module, lang: r.deck.lang, preset: preset });
+    const n = normDeck(Object.assign({}, d, { slides: r.deck.slides, lang: r.deck.lang }));
+    if (!n){ toast('These slides could not be made'); return; }
+    saveDeck(n); closeDialog(); toast('Created “' + n.title + '” with ' + n.slides.length + ' slides'); if (view.openEditor) view.openEditor(n.id);
+  } finally { making = false; }
+}
 export function handleAct(a){
   const act = a.dataset.act, id = a.dataset.id, d = id ? Store.decks[id] : null;
   if (act === 'new') openDialog('new');
@@ -176,7 +196,9 @@ document.addEventListener('change', function(e){
   if (e.target.name !== 'f-start') return;
   const box = $('f-outline-box'); if (!box) return;
   box.hidden = e.target.value !== 'outline';
+  $('f-ai-box').hidden = e.target.value !== 'ai';
   if (!box.hidden) $('f-outline').focus();
+  if (e.target.value === 'ai') $('f-ai').focus();
 });
 document.addEventListener('input', function(e){
   if (e.target.id !== 'f-outline') return;

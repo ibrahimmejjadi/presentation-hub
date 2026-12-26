@@ -52,7 +52,7 @@ function playSlideObjects(i){
       const sel = '.slide[data-i="' + i + '"] [data-item="' + it.id + '"]', el = stage.querySelector(sel);
       if (el) el.classList.add('is-playing');
       return { key: 'p:' + it.id, kind: it.props.kind, color: t[it.props.color] || t.accent, look: themeD3(t), dark: themeIsDark(t), plays: it.props.plays, speed: it.props.speed, view: objectView(it.props), parts: it.props.parts, forever: true,
-        onAnchors: it.props.labels ? function(pts){ placeTags(stage.querySelector(sel), pts); } : null,
+        labels: it.props.labels, onAnchors: it.props.labels ? function(pts){ placeTags(stage.querySelector(sel), pts); } : null,
         getRect: function(){ const e = stage.querySelector(sel); return e && e.getBoundingClientRect(); } };
     }));
     gl.style.opacity = 1;

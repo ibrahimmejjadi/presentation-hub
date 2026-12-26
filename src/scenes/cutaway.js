@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { C, base, palette } from './materials.js';
 import { clamp, easeIO, easeOut } from '../util.js';
 import { partsOf } from '../parts.js';
+import { lead } from './leads.js';
 import { rbox, orb, group, halo, tree, fire, cellG, flat, smooth } from './kit3d.js';
 
 const TAU = Math.PI * 2, V = function(x, y, z){ return new THREE.Vector3(x, y, z || 0); };
@@ -77,7 +78,9 @@ export function buildHeartCut(P, parts){
   ], bead = cellG.clone().scale(.075, .075, .075), NB = 19;
   paths.forEach(function(p){ p.b = []; for (let i = 0; i < NB; i++) p.b.push(mesh(bead, p.m, h)); });
   h.position.y = -.2; g.scale.setScalar(1.06); g.rotation.x = .06;
-  b.anchors = [{ o: h, p: [-1.22, .48, .3], side: 'left' }, { o: h, p: [-1.12, -.5, .3], side: 'left' }, { o: h, p: [1.62, -.02, .2], side: 'right' }, { o: h, p: [1.32, -.62, .3], side: 'right' }, { o: h, p: [1.42, 1.45, 0], side: 'right' }];
+  /* The four chambers are inside: each label stops at the edge and its line goes on to the chamber. */
+  b.leads = [[[-1.36, .52], [-.76, .45]], [[-1.2, -.52], [-.6, -.45]], [[1.55, .2], [.76, .42]], [[1.3, -.6], [.7, -.5]]].map(function(q){ return lead(h, q[0], q[1], .52); });
+  b.anchors = [{ o: h, p: [-1.36, .52, .52], side: 'left' }, { o: h, p: [-1.2, -.52, .52], side: 'left' }, { o: h, p: [1.55, .2, .52], side: 'right' }, { o: h, p: [1.3, -.6, .52], side: 'right' }, { o: h, p: [1.42, 1.45, 0], side: 'right' }];
   b.update = function(t){
     t = Math.max(0, t);
     const q = o.move ? ((t % 2) / 2) : .3, up = win(q, 0, .16, .26, .42), lo = win(q, .36, .52, .64, .86), k = o.move ? 1 : 0;
@@ -133,7 +136,9 @@ export function buildEngine(P, parts){
   const spark = new THREE.PointLight(P.MAT.ice.color, 0, 3, 1.5); spark.position.set(0, TOP - .2, .5); e.add(spark);
   g.scale.setScalar(.9); g.position.y = -.1; g.rotation.x = .05; e.position.y = -.04;
   let py = 0;
-  b.anchors = [{ o: e, p: [0, TOP + .85, .2], side: 'right' }, { o: e, p: [-1.5, TOP + .42, 0], side: 'left' }, { o: e, p: [1.5, TOP + .42, 0], side: 'right' }, { o: piston, p: [R + .36, .1, 0], side: 'right' }, { o: rod, p: [.12, L * .3, R], side: 'right' }, { o: e, p: [-.75, CY - .1, R], side: 'left' }];
+  b.anchors = [{ o: e, p: [0, TOP + .85, .2], side: 'right' }, { o: e, p: [-1.5, TOP + .42, 0], side: 'left' }, { o: e, p: [1.5, TOP + .42, 0], side: 'right' }, { o: piston, p: [R + .5, .1, R + .1], side: 'right' }, { o: rod, p: [R + .5, L * .3, R + .16], side: 'right' }, { o: e, p: [-1.15, CY - .1, R + .12], side: 'left' }];
+  /* The piston, the rod and the crankshaft are inside: their lines go on to them (slots 3, 4, 5). The first two move with their part. */
+  b.leads = [null, null, null, lead(piston, [R + .5, .1], [.32, .1], R + .1), lead(rod, [R + .5, L * .3], [0, L * .45], R + .16), lead(e, [-1.15, CY - .1], [-.05, CY], R + .12)];
   b.update = function(t){
     t = Math.max(0, t);
     const u = o.move ? (t % 8) / 8 : .56, a = u * TAU * 2, px = Math.sin(a) * r, cy = CY + Math.cos(a) * r; py = cy + Math.sqrt(L * L - px * px);
@@ -236,7 +241,9 @@ export function buildTajine(P, parts){
   for (let i = 0; i < 24; i++) steam.push({ m: mesh(ball, stM, tj), s: i / 24, a: i * 2.4 });
   for (let i = 0; i < 12; i++) drops.push({ m: mesh(ball, dropM, tj), s: (i * 5 % 12) / 12, a: Math.PI / 2 + (i % 2 ? 1 : -1) * (.12 + (i % 4) * .2) + (i % 2 ? 0 : Math.PI) });
   g.scale.setScalar(o.lift ? .78 : 1.0); g.position.y = o.lift ? -.34 : .02; g.rotation.x = .1;
-  b.anchors = [{ o: lid, p: [.75, .78, 0], side: 'right' }, { o: tj, p: [-.62, .95, 0], side: 'left' }, { o: tj, p: [1.35, .1, 0], side: 'right' }, { o: tj, p: [-1.72, -.55, 0], side: 'left' }, { o: tj, p: [1.06, -1.45, 0], side: 'right' }];
+  b.anchors = [{ o: lid, p: [.75, .78, 0], side: 'right' }, { o: tj, p: [-1.15, .95, .9], side: 'left' }, { o: tj, p: [1.55, .2, .9], side: 'right' }, { o: tj, p: [-1.72, -.55, 0], side: 'left' }, { o: tj, p: [1.06, -1.45, 0], side: 'right' }];
+  /* The steam and the drops are under the lid: their lines go in to them (slots 1 and 2). */
+  b.leads = [null, lead(tj, [-1.15, .95], [-.14, .5], .9), lead(tj, [1.55, .2], [.78, .2], .9)];
   b.update = function(t){
     t = Math.max(0, t);
     const u = (t % 9) / 9, up = o.lift ? win(u, .3, .5, .86, 1) : 0;
