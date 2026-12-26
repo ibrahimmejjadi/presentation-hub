@@ -3,6 +3,7 @@ import { $ } from './util.js';
 import { view } from './view.js';
 import { DECKS } from './content/decks.js';
 import { supportDialogHTML, openSupportForm } from './support.js';
+import { sponsorDialogHTML, openSponsor } from './sponsor.js';
 import { updateDialogHTML, openUpdates, updateAct } from './update.js';
 import { fmt, thumbHTML, renderNextUp } from './hub.js';
 import { slideBoxFit, fitBoxes } from './slide-render.js';
@@ -91,6 +92,8 @@ export function openDialog(kind, data){
       '<button class="btn btn-primary" data-act="share-pdf" data-id="' + d.id + '">PDF (all slides)</button></div>';
   } else if (kind === 'kit'){
     h = kitDialogHTML();
+  } else if (kind === 'sponsor'){
+    h = sponsorDialogHTML();
   } else if (kind === 'support'){
     h = supportDialogHTML();
   } else if (kind === 'update'){
@@ -162,6 +165,8 @@ export function handleAct(a){
   else if (act === 'backup') backupAll();
   else if (act === 'kit') openDialog('kit');
   else if (act === 'support') openDialog('support');
+  else if (act === 'sponsor') openDialog('sponsor');
+  else if (act === 'sponsor-github' || act === 'sponsor-paypal') openSponsor(act);
   else if (act === 'update'){ openDialog('update'); openUpdates(); }
   else if (act.indexOf('up-') === 0) updateAct(act);
   else if (act === 'support-open'){ if (openSupportForm()) closeDialog(); }
