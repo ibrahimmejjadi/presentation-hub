@@ -11,6 +11,7 @@ import { DECKS } from './content/decks.js';
 import { Store } from './store.js';
 import { themeD3, themeIsDark } from './themes.js';
 import { renderSlide, placeTags } from './slide-render.js';
+import { floatTags, clearFloats } from './tags.js';
 import { REDUCED, motionCSS, playItem, playText, resetText, playTransition, groupPivot } from './motion.js';
 
 motionCSS();
@@ -44,6 +45,7 @@ function playSlideObjects(i){
   const gl = $('gl'), s = view.cur.slides[i];
   const items = s.items.filter(function(it){ return it.type === 'object3d'; });
   gl.style.opacity = 0;
+  clearFloats();
   objT = setTimeout(function(){
     stage.querySelectorAll('.u-obj.is-playing').forEach(function(n){ n.classList.remove('is-playing'); });
     if (!items.length){ hideObjects(); return; }
@@ -53,6 +55,7 @@ function playSlideObjects(i){
       if (el) el.classList.add('is-playing');
       return { key: 'p:' + it.id, kind: it.props.kind, color: t[it.props.color] || t.accent, look: themeD3(t), dark: themeIsDark(t), plays: it.props.plays, speed: it.props.speed, view: objectView(it.props), parts: it.props.parts, forever: true,
         labels: it.props.labels, onAnchors: it.props.labels ? function(pts){ placeTags(stage.querySelector(sel), pts); } : null,
+        onFrame: it.props.tags ? function(project){ floatTags(it.id, stage.querySelector(sel), it.props, it.props.tags.map(project)); } : null,
         getRect: function(){ const e = stage.querySelector(sel); return e && e.getBoundingClientRect(); } };
     }));
     gl.style.opacity = 1;
@@ -304,6 +307,8 @@ export function setPause(p){ setPaused(p); freezeLoops(!!p); paintPause(!!p); if
 export function setBlack(on){
   view.black = !!on;
   $('blackout').hidden = !view.black || document.body.classList.contains('presenter');
+  /* The 3D is drawn above the deck, so the black screen cannot cover it: hide it (styles.css). */
+  document.body.classList.toggle('blacked', !$('blackout').hidden);
   if (view.pv) view.pv.black();
   if (view.remote) view.remote();
 }

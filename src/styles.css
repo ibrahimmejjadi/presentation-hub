@@ -592,8 +592,8 @@ body.user-deck #gl{z-index:4}
 /* Motion (motion.js): items and titles with their own effect skip the default reveal. */
 .slide-user .us .u-item.u-anim,.slide-user .us .u-flow > .u-tfx{opacity:1;transform:none;filter:none;transition:none}
 .slide.m-notrans{transition:none!important}
-/* In the editor, a small dot marks items that have motion. */
-.us.u-editing .u-item.u-anim::after{content:"";position:absolute;right:-12px;top:-12px;width:16px;height:16px;border-radius:50%;background:var(--t-accent);box-shadow:0 0 0 4px var(--t-bg);pointer-events:none}
+/* In the editor, while the Motion panel is open, a small dot marks items that have motion. */
+#editor.mo-open .us.u-editing .u-item.u-anim::after{content:"";position:absolute;right:-12px;top:-12px;width:16px;height:16px;border-radius:50%;background:var(--t-accent);box-shadow:0 0 0 4px var(--t-bg);pointer-events:none}
 /* Shown on a click (deck.js): hidden until its turn; in the editor, its number in a corner. */
 #stage .u-item.u-wait{visibility:hidden}
 .us.u-editing .u-item[data-click]::before{content:attr(data-click);position:absolute;left:-18px;top:-18px;min-width:36px;height:36px;padding:0 8px;box-sizing:border-box;border-radius:18px;background:var(--t-accent);color:var(--t-bg);font:700 22px/36px "IBM Plex Sans",sans-serif;text-align:center;box-shadow:0 0 0 4px var(--t-bg);pointer-events:none;z-index:2}
@@ -750,6 +750,8 @@ body.audience #deck{cursor:none}
 /* Black screen (B, deck.js): above the slide and its 3D, below nothing; the pointer is hidden too. */
 #blackout{position:fixed;inset:0;z-index:40;background:#000;cursor:none}
 #blackout[hidden]{display:none}
+body.blacked #gl{visibility:hidden}
+body.blacked .own-float{display:none}
 /* Presenter view while the projector is black: the chip, and the "Now" frame dimmed. */
 .pv-chip-black{background:var(--fg);color:#0A1222}
 body.pv-black .pv-cur .pv-frame{border-color:var(--fg);box-shadow:0 0 0 3px rgba(233,238,246,.25)}
@@ -1011,3 +1013,37 @@ body.audience #b-ov{display:none}
 .sp-card b{font:700 17px var(--f-display)}
 .sp-card span{flex:1;color:var(--muted);font-size:13.5px;line-height:1.5}
 .sp-card .btn{justify-content:center}
+
+/* Your own labels (1.9.0, tags.js). --own is the label color, a theme role. Sizes are slide px. */
+.u-own{position:absolute;inset:0;pointer-events:none;z-index:2;font-family:var(--t-fb);text-align:left;line-height:1.2;letter-spacing:0}
+.u-own i{position:absolute;font-style:normal;box-sizing:border-box}
+.u-own .own-l{height:2px;margin-top:-1px;transform-origin:0 50%;background:color-mix(in srgb, var(--t-muted) 70%, transparent)}
+.u-own .own-p{width:16px;height:16px;translate:-50% -50%;border-radius:50%;background:var(--own);box-shadow:0 0 0 3px var(--t-bg);z-index:1}
+.u-own.own-pt-ring .own-p{width:20px;height:20px;background:var(--t-bg);border:5px solid var(--own);box-shadow:0 0 0 2px var(--t-bg)}
+.u-own.own-pt-area .own-p{background:none;border:3px dashed var(--own);box-shadow:0 0 0 3px color-mix(in srgb, var(--t-bg) 75%, transparent), inset 0 0 0 3px color-mix(in srgb, var(--t-bg) 75%, transparent)}
+.u-own.own-pt-number .own-p{width:40px;height:40px;background:var(--t-bg);border:3px solid var(--own);box-shadow:none;color:var(--own);font:700 21px/34px var(--t-fb);text-align:center}
+.u-own .own-t{position:absolute;z-index:2;translate:-50% -50%;width:max-content;max-width:360px;overflow-wrap:anywhere;font-size:24px;font-weight:600;color:var(--t-fg);padding:6px 14px;box-sizing:border-box;background:var(--t-bg);border:1.5px solid transparent}
+.u-own .own-t b{color:var(--own);margin-right:10px}
+.u-own .own-t small{display:block;margin-top:4px;font-size:18px;font-weight:400;color:var(--t-muted);width:max-content;max-width:100%;overflow-wrap:anywhere}
+.u-own.own-box-square .own-t,.u-own.own-box-card .own-t{background:var(--t-surface);border-color:color-mix(in srgb, var(--t-muted) 45%, transparent);border-radius:9px}
+.u-own.own-box-card .own-t{padding:10px 16px}
+.u-own.own-box-round .own-t{background:var(--t-surface);border-color:color-mix(in srgb, var(--t-muted) 45%, transparent);border-radius:999px;padding:7px 20px}
+.u-own.own-box-line .own-t{background:none;border:0;border-bottom:2px solid color-mix(in srgb, var(--t-muted) 70%, transparent);padding:4px 6px 6px}
+.u-own.own-fill .own-l{background:var(--own)}
+.u-own.own-fill:not(.own-box-none):not(.own-box-line) .own-t{background:var(--own);border-color:var(--own);color:var(--t-bg)}
+.u-own.own-fill .own-t small{color:var(--t-bg)}
+.u-own.own-fill .own-t b{color:inherit}
+.u-own .own-empty{opacity:0}
+.us.u-editing .u-own .own-empty{opacity:.55}
+.us.u-editing .u-own .own-p,.us.u-editing .u-own .own-t{pointer-events:auto;cursor:grab}
+.us .u-img.has-own{overflow:visible}
+.us .u-img.has-own img{border-radius:inherit}
+.us .u-obj.is-playing .u-own{visibility:hidden}
+/* The copy shown above a playing 3D object. */
+.own-float{position:fixed;transform-origin:0 0;pointer-events:none}
+body.pv-black .own-float{opacity:.35}
+.ed-own{display:grid;grid-template-columns:18px minmax(0,1fr) 28px;gap:6px;align-items:center;margin-top:8px}
+.ed-own b{color:var(--accent);font-size:13px;text-align:center}
+.ed-own input{min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:inherit;font:inherit}
+.ed-own input.more{grid-column:2 / 4;font-size:13px}
+.ed-own button{border:1px solid var(--line-2);border-radius:8px;background:transparent;color:inherit;height:30px;cursor:pointer}
