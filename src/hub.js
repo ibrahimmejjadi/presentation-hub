@@ -8,6 +8,7 @@ import { DECKS, OWNER } from './content/decks.js';
 /* The app's version, from package.json (the installers use the same number). */
 import { version as APP_VERSION } from '../package.json';
 import { SUPPORT_ON } from './support.js';
+import { SPONSOR_BTN } from './sponsor.js';
 import { UPDATE_ON, footText } from './update.js';
 import { Store, esc } from './store.js';
 import { slideBoxFit, fitBoxes } from './slide-render.js';
@@ -53,7 +54,7 @@ export function renderNextUp(){
 }
 export function renderHub(){
   let h = '<div class="hub-in">';
-  h += '<nav class="nav"><div class="brand"><span class="mark" data-orbit aria-hidden="true"></span>Presentation Hub</div></nav>';
+  h += '<nav class="nav"><div class="brand"><span class="mark" data-orbit aria-hidden="true"></span>Presentation Hub</div><div class="nav-right">' + SPONSOR_BTN + '</div></nav>';
   h += '<section class="hero"><div class="hero-text"><span class="eyebrow-ui">Personal workspace</span><h1>Presentation <span>Hub</span></h1><p>Your decks, ready to present. Every 3D scene and animation is prepared before you start, so nothing loads while you speak.</p>';
   h += '<div class="kbd-row"><span><kbd>→</kbd>Next</span><span><kbd>←</kbd>Back</span><span><kbd>F</kbd>Full screen</span><span><kbd>N</kbd>Notes</span><span><kbd>R</kbd>Replay 3D</span><span><kbd>Esc</kbd>Hub</span></div></div><div class="hero-visual" id="hero-vis" aria-hidden="true"></div></section>';
   h += '<section id="next-up" aria-label="Next up"></section>';

@@ -1002,3 +1002,12 @@ body.audience #b-ov{display:none}
 .up-li{padding-left:15px;position:relative}.up-li::before{content:'';position:absolute;left:3px;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--accent)}
 .up-bar{height:8px;border-radius:99px;background:var(--bg-2);border:1px solid var(--line-2);overflow:hidden;margin:14px 0 6px}.up-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
 .up-auto{display:flex;gap:9px;align-items:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}.up-auto input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+
+/* Sponsor button on the home page, and its window (sponsor.js). */
+.nav-right{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:18px;margin-left:auto}
+.btn.sponsor-btn{display:inline-flex;align-items:center;gap:9px;font-size:15.5px;padding:12px 22px}
+.sp-cards{display:flex;flex-wrap:wrap;gap:12px}
+.sp-card{flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line-2);border-radius:14px;background:var(--bg-2)}
+.sp-card b{font:700 17px var(--f-display)}
+.sp-card span{flex:1;color:var(--muted);font-size:13.5px;line-height:1.5}
+.sp-card .btn{justify-content:center}
