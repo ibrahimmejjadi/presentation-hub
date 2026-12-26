@@ -2040,7 +2040,7 @@ function previewObject(it){
   playing = id; el.classList.add('is-playing');
   const gl = $('gl'); gl.style.zIndex = 6; gl.style.opacity = 1;
   showObjects([{ key: 'ed:' + id, kind: p.kind, color: ed.deck.theme[p.color] || ed.deck.theme.accent, look: themeD3(ed.deck.theme), dark: themeIsDark(ed.deck.theme), plays: 1, speed: p.speed, view: objectView(p), parts: p.parts,
-    onAnchors: p.labels ? function(pts){ placeTags(document.querySelector(sel), pts); } : null,
+    labels: p.labels, onAnchors: p.labels ? function(pts){ placeTags(document.querySelector(sel), pts); } : null,
     getRect: function(){ const e = document.querySelector(sel); return e && e.getBoundingClientRect(); } }]);
   playT = setInterval(function(){ if (!objectsMoving()) stopPreview(); }, 250);
 }

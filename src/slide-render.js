@@ -90,13 +90,13 @@ function itemHTML(it, theme){
   const def = OBJECT_BY_ID[p.kind];
   if (def){
     const sw = Math.max(40, Math.min(800, Math.round(it.w / 2 / 40) * 40)), sh = Math.max(40, Math.round(sw * it.h / it.w));
-    const url = objectStill(p.kind, theme[p.color] || theme.accent, sw, sh, themeD3(theme), themeIsDark(theme), objectView(p), p.parts);
+    const url = objectStill(p.kind, theme[p.color] || theme.accent, sw, sh, themeD3(theme), themeIsDark(theme), objectView(p), p.parts, p.labels);
     if (url){
       /* Your labels (0.7.0): one tag per labelled part, placed at that part's anchor in the still
          picture; while the object plays, the engine moves them (placeTags). */
       let tags = '';
       if (p.labels){
-        const an = objectStillAnchors(p.kind, theme[p.color] || theme.accent, sw, sh, themeD3(theme), themeIsDark(theme), objectView(p), p.parts) || [];
+        const an = objectStillAnchors(p.kind, theme[p.color] || theme.accent, sw, sh, themeD3(theme), themeIsDark(theme), objectView(p), p.parts, p.labels) || [];
         tags = tagsHTML(p.labels, an, it.w, it.h);
       }
       return '<div class="u-item u-obj has-still' + (tags ? ' has-tags' : '') + '" data-item="' + it.id + '" style="' + box + '"><img src="' + url + '" alt="3D object: ' + esc(def.name) + (p.kind === 'icon3d' ? ', ' + esc(iconLabel(partsOf(p.kind, p.parts).icon)) : '') + '" draggable="false">' + tags + '</div>';
@@ -206,7 +206,8 @@ function tagLayout(labels, pts, w, h){
   return tags;
 }
 const r1 = function(v){ return Math.round(v * 10) / 10; };
-function tagCSS(t){ return 'left:' + r1(t.x) + 'px;top:' + r1(t.y) + 'px;font-size:' + t.font + 'px'; }
+/* A label on the left is held by its right edge: its width is only estimated, and its line must touch it. */
+function tagCSS(t){ const L = t.side === 'left'; return 'left:' + r1(L ? t.x + t.tw : t.x) + 'px;top:' + r1(t.y) + 'px;font-size:' + t.font + 'px' + (L ? ';translate:-100% 0' : ''); }
 function lineCSS(t){ return 'left:' + r1(t.ax) + 'px;top:' + r1(t.ay) + 'px;width:' + r1(t.len) + 'px;transform:rotate(' + r1(t.ang) + 'deg)'; }
 function tagsHTML(labels, pts, w, h){
   const lay = tagLayout(labels, pts, w, h), by = {}; lay.forEach(function(t){ by[t.i] = t; });

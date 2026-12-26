@@ -15,6 +15,10 @@ Make and present slides with **live 3D objects**. Free, offline, no account. And
 
 You need the app (or the web version) and any AI chat: ChatGPT, Claude, Gemini...
 
+**The easy way, in the app:** click **New deck**, choose **From an AI**, then **Copy the guide**. Paste it into the AI chat with your subject, paste its answer back into the app, and click **Create deck**. Read the slides and check the facts.
+
+**The other way, with a file** (the long guide, for a more detailed design):
+
 1. Send this to the AI, with your own subject:
 
    ```text

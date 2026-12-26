@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { C, base, palette } from './materials.js';
 import { clamp, easeIO, easeOut } from '../util.js';
 import { partsOf } from '../parts.js';
+import { lead } from './leads.js';
 
 const R = 2.05, CR = .34, Y0 = -.1, RIM = 1.34, D = .8;
 /* The mountain's outline: concave slopes, a bowl-shaped crater. */
@@ -42,9 +43,9 @@ export function buildVolcano(P, parts){
   const chamber = new THREE.Shape(); chamber.absellipse(0, -.9, .95, .4, 0, Math.PI * 2, false, 0);
   const chamberG = slab(chamber, D + .12, chamberMat, false, P); v.add(chamberG);
   /* The conduit fills from the bottom: its pivot is at its foot. */
-  const CH = 1.9, conGeo = new THREE.BoxGeometry(.2, CH, D + .12); conGeo.translate(0, CH / 2, 0);
+  const CH = 1.9, conGeo = new THREE.BoxGeometry(.2, CH, D + .22); conGeo.translate(0, CH / 2, 0);
   const conduit = new THREE.Mesh(conGeo, lava); conduit.position.y = -.76; v.add(conduit);
-  const conduitFrame = new THREE.Mesh(new THREE.BoxGeometry(.29, CH, D + .09), P.MAT.dim); conduitFrame.position.y = -.76 + CH / 2; v.add(conduitFrame);
+  const conduitFrame = new THREE.Mesh(new THREE.BoxGeometry(.29, CH, D + .2), P.MAT.dim); conduitFrame.position.y = -.76 + CH / 2; v.add(conduitFrame);
   /* Lava running down the right and the left slope, drawn from the crater outward. */
   const flowOf = function(sign, reach, rad){
     const pts = []; for (let i = 0; i <= 10; i++){ const x = sign * (CR + .04 + (reach - CR) * i / 10); pts.push(new THREE.Vector3(x, surface(x) + .05, D / 2 + .07)); }
@@ -60,6 +61,8 @@ export function buildVolcano(P, parts){
   }
   v.position.y = -.72; g.rotation.set(.1, 0, 0); g.scale.setScalar(.98);
   const front = D / 2 + .15;
+  /* The conduit and the chamber are inside: their lines go on into the object (slots 1 and 2). */
+  b.leads = [null, lead(v, [-1.45, surface(1.45) + .02], [-.12, .35], front + .02), lead(v, [-2.45, -.9], [-.55, -.9], front + .02)];
   /* Label anchors, in the order of parts.js (Crater, Conduit, Magma chamber, Ash cloud, Lava flow). */
   let plumeUp = 0, flowLen = 0;
   b.anchors = [

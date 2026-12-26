@@ -889,6 +889,14 @@ body.ink-pointer #deck,body.ink-pointer #ink{cursor:none}
 .seg-pick label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 #f-outline{width:100%;box-sizing:border-box;margin-top:10px;font:14px/1.55 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;resize:vertical}
 #f-outline:focus{outline:2px solid var(--accent);outline-offset:1px}
+/* New deck, From an AI (from-ai.js). The buttons stay in view while the window scrolls. */
+.ai-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
+#f-ai{width:100%;box-sizing:border-box;margin-top:8px;font:13px/1.5 var(--f-mono);color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;resize:vertical}
+#f-ai:focus{outline:2px solid var(--accent);outline-offset:1px}
+#f-ai-box .hint{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+.ai-rep{margin:6px 0 0;padding-left:18px;max-height:96px;overflow:auto;font-size:12.5px;color:var(--muted)}
+.ai-rep:empty{display:none}
+#dlg-form>.actions{position:sticky;bottom:-28px;margin-bottom:-28px;background:var(--surface);padding:12px 0 28px;z-index:2}
 #f-outline-box .hint{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
 
 /* PowerPoint export (export.js, main.cjs): the slide's picture is taken with its texts invisible

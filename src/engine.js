@@ -213,12 +213,14 @@ function anchorPoints(b){
     return best;
   });
 }
+/* The lines into the object (scenes/leads.js) show only for the labels that are written. */
+function showLeads(b, labels){ if (b.leads) b.leads.forEach(function(g, i){ if (g) g.visible = !!(labels && labels[i]); }); }
 export function showObjects(list){
   if (!renderer) return;
   const now = clockNow();
   objs = list.map(function(o){
     const it = instance(o.key, o.kind, o.color, o.look, o.dark, o.parts || null); if (!it) return null;
-    it.getRect = o.getRect; it.plays = o.plays == null ? 3 : o.plays; it.speed = o.speed || 1; it.forever = !!o.forever; it.view = o.view || null; it.onAnchors = o.onAnchors || null;
+    it.getRect = o.getRect; it.plays = o.plays == null ? 3 : o.plays; it.speed = o.speed || 1; it.forever = !!o.forever; it.view = o.view || null; it.onAnchors = o.onAnchors || null; it.labels = o.labels || null;
     arm(it, now); return it;
   }).filter(Boolean);
   dirty = true;
@@ -240,6 +242,7 @@ function drawObjects(now){
     if (it.forever && !(it.plays === 0 || RM)){ it.b.live = 1; it.b.update(lt % it.def.loop); }
     else it.b.update(objectTime(it.b, lt, it.plays === 0 || RM));
     applyView(it.b, it.view, a);
+    showLeads(it.b, it.labels);
     const y = H - r.bottom;
     renderer.setScissor(r.left, y, r.width, r.height); renderer.setViewport(r.left, y, r.width, r.height);
     objCam.aspect = a; objCam.updateProjectionMatrix();
@@ -255,20 +258,20 @@ function drawObjects(now){
 let stillCount = 0;
 const stillAnch = {};
 /* The anchors of the still picture objectStill made last for these settings (its rest pose). */
-export function objectStillAnchors(kind, color, w, h, look, dark, view, parts){
-  objectStill(kind, color, w, h, look, dark, view, parts);
-  return stillAnch[stillKey(kind, color, w, h, look, dark, view, parts)] || null;
+export function objectStillAnchors(kind, color, w, h, look, dark, view, parts, labels){
+  objectStill(kind, color, w, h, look, dark, view, parts, labels);
+  return stillAnch[stillKey(kind, color, w, h, look, dark, view, parts, labels)] || null;
 }
-function stillKey(kind, color, w, h, look, dark, view, parts){
+function stillKey(kind, color, w, h, look, dark, view, parts, labels){
   w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h));
-  return kind + '|' + (color || '') + '|' + (look ? look.id : '') + (!look && dark === false ? '|light' : '') + '|' + w + 'x' + h + '|' + viewSig(view) + '|' + (parts ? JSON.stringify(parts) : '');
+  return kind + '|' + (color || '') + '|' + (look ? look.id : '') + (!look && dark === false ? '|light' : '') + '|' + w + 'x' + h + '|' + viewSig(view) + '|' + (parts ? JSON.stringify(parts) : '') + (labels ? '|L' + labels.map(function(t){ return t ? 1 : 0; }).join('') : '');
 }
 /* Whether that picture is already made (the 3D panel shows it at once, and draws the others one by one). */
 export function hasStill(kind, color, w, h){ return !!stills[stillKey(kind, color, w, h)]; }
-export function objectStill(kind, color, w, h, look, dark, view, parts){
+export function objectStill(kind, color, w, h, look, dark, view, parts, labels){
   if (!renderer || !OBJECT_BY_ID[kind]) return '';
   w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h));
-  const lk = (look ? look.id : '') + (!look && dark === false ? '|light' : ''), ps = parts ? JSON.stringify(parts) : '', k = stillKey(kind, color, w, h, look, dark, view, parts);
+  const lk = (look ? look.id : '') + (!look && dark === false ? '|light' : ''), ps = parts ? JSON.stringify(parts) : '', k = stillKey(kind, color, w, h, look, dark, view, parts, labels);
   if (stills[k]) return stills[k];
   /* Moving a view slider makes a new picture per step: keep the cache from growing without end. */
   if (++stillCount > 400){ Object.keys(stills).forEach(function(x){ delete stills[x]; }); Object.keys(stillAnch).forEach(function(x){ delete stillAnch[x]; }); stillCount = 1; }
@@ -279,6 +282,7 @@ export function objectStill(kind, color, w, h, look, dark, view, parts){
   objCam.aspect = w / h; objCam.updateProjectionMatrix();
   it.b.update(objectTime(it.b, 0, true));
   applyView(it.b, view, w / h);
+  showLeads(it.b, labels);
   renderer.toneMappingExposure = it.b.exposure || EXPOSURE;
   renderer.render(it.b.scene, objCam);
   renderer.toneMappingExposure = EXPOSURE;
