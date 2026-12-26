@@ -40,6 +40,7 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 ## What it does
 
 - **53 live 3D objects** (heart, engine, solar eclipse, black hole, water cycle, rocket, DNA, volcano, globe, network, padlock, gears, scales, heart, molecule...) with your own labels, colors, speed and angle
+- **Your own labels** on any 3D object, icon or picture: name a part, drag the dot and the words where you want, six looks and your own saved styles
 - **Any of the 348 icons in 3D**: pick an icon, make it a solid object that moves
 - **Updates itself** (Windows, Setup version): click *Check for updates* at the bottom of the home page. The portable version opens the download page instead
 - **A slide editor**: text, shapes, 348 icons, charts, code blocks, images, videos, and arrows that stay attached to their boxes

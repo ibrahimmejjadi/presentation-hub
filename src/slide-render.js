@@ -7,7 +7,8 @@ import { esc } from './store.js';
 import { THEMES, themeLook, themeD3, themeIsDark } from './themes.js';
 import { iconSVG, iconLabel } from './icons.js';
 import { partsOf } from './parts.js';
-import { objectStill, objectStillAnchors } from './engine.js';
+import { objectStill, objectStillAnchors, objectProject } from './engine.js';
+import { ownTagsHTML } from './tags.js';
 import { OBJECT_BY_ID, objectView } from './objects.js';
 import { assetURL } from './assets.js';
 import { codeHTML, LANG_NAME } from './code.js';
@@ -70,7 +71,7 @@ function itemHTML(it, theme){
   }
   if (it.type === 'image'){
     const url = assetURL(p.asset);
-    if (url) return '<div class="u-item u-img' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><img src="' + url + '" alt="" draggable="false" style="object-fit:' + p.fit + ';opacity:' + (p.opacity / 100) + '"></div>';
+    if (url) return '<div class="u-item u-img' + (it.anim ? ' u-anim' : '') + (p.tags ? ' has-own' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><img src="' + url + '" alt="" draggable="false" style="object-fit:' + p.fit + ';opacity:' + (p.opacity / 100) + '">' + ownTagsHTML(p, it.w, it.h) + '</div>';
     return '<div class="u-item u-img u-img-missing' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><span>Image not found</span></div>';
   }
   if (it.type === 'code'){
@@ -82,7 +83,7 @@ function itemHTML(it, theme){
     if (!vu) return '<div class="' + cls + ' u-img-missing" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><span>Video not found</span></div>';
     return '<div class="' + cls + '" data-item="' + it.id + '" data-start="' + p.start + '" style="' + box + 'border-radius:' + p.radius + 'px"><video src="' + vu + '#t=0.1" preload="metadata" playsinline' + (p.loop ? ' loop' : '') + (p.sound ? '' : ' muted') + ' style="object-fit:' + p.fit + '"></video><span class="u-vbadge">Video · ' + (p.start === 'open' ? 'plays when the slide opens' : 'click or V to play') + '</span></div>';
   }
-  if (it.type === 'icon') return '<div class="u-item u-icon' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" role="img" aria-label="' + esc(iconLabel(p.name)) + '" style="' + box + 'color:var(--t-' + p.color + ')">' + iconSVG(p.name) + '</div>';
+  if (it.type === 'icon') return '<div class="u-item u-icon' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" role="img" aria-label="' + esc(iconLabel(p.name)) + '" style="' + box + 'color:var(--t-' + p.color + ')">' + iconSVG(p.name) + ownTagsHTML(p, it.w, it.h) + '</div>';
   if (it.type === 'chart') return '<div class="u-item u-chart' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" style="' + box + '">' + chartSVG(it) + '</div>';
   /* 3D objects: a still picture of the object at its rest pose, in the theme color (the live
      animation is drawn by the engine on top when presenting, or with Play in the editor). The
@@ -99,7 +100,7 @@ function itemHTML(it, theme){
         const an = objectStillAnchors(p.kind, theme[p.color] || theme.accent, sw, sh, themeD3(theme), themeIsDark(theme), objectView(p), p.parts, p.labels) || [];
         tags = tagsHTML(p.labels, an, it.w, it.h);
       }
-      return '<div class="u-item u-obj has-still' + (tags ? ' has-tags' : '') + '" data-item="' + it.id + '" style="' + box + '"><img src="' + url + '" alt="3D object: ' + esc(def.name) + (p.kind === 'icon3d' ? ', ' + esc(iconLabel(partsOf(p.kind, p.parts).icon)) : '') + '" draggable="false">' + tags + '</div>';
+      return '<div class="u-item u-obj has-still' + (tags ? ' has-tags' : '') + '" data-item="' + it.id + '" style="' + box + '"><img src="' + url + '" alt="3D object: ' + esc(def.name) + (p.kind === 'icon3d' ? ', ' + esc(iconLabel(partsOf(p.kind, p.parts).icon)) : '') + '" draggable="false">' + tags + ownObjHTML(it, theme) + '</div>';
     }
   }
   return '<div class="u-item u-obj" data-item="' + it.id + '" style="' + box + '"><span>3D · ' + esc(def ? def.name : p.kind) + '</span></div>';
@@ -204,6 +205,15 @@ function tagLayout(labels, pts, w, h){
     t.len = len > 20 ? len : 0; t.ang = Math.atan2(ey - t.ay, ex - t.ax) * 180 / Math.PI;
   });
   return tags;
+}
+/* The settings of a 3D item's still picture, for your own labels (tags.js). */
+export function stillQuery(it, theme){
+  const p = it.props, sw = Math.max(40, Math.min(800, Math.round(it.w / 2 / 40) * 40)), sh = Math.max(40, Math.round(sw * it.h / it.w));
+  return { kind: p.kind, color: theme[p.color] || theme.accent, w: sw, h: sh, look: themeD3(theme), dark: themeIsDark(theme), view: objectView(p), parts: p.parts };
+}
+function ownObjHTML(it, theme){
+  const tags = it.props.tags; if (!tags) return '';
+  return ownTagsHTML(it.props, it.w, it.h, objectProject(stillQuery(it, theme), tags));
 }
 const r1 = function(v){ return Math.round(v * 10) / 10; };
 /* A label on the left is held by its right edge: its width is only estimated, and its line must touch it. */

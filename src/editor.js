@@ -7,7 +7,8 @@
    Every change goes through change(), which records an undo step, redraws and saves. */
 import { $, clamp } from './util.js';
 import { view } from './view.js';
-import { setScene, showObjects, hideObjects, objectsMoving, objectStill, hasStill } from './engine.js';
+import { setScene, showObjects, hideObjects, objectsMoving, objectStill, hasStill, objectPick, objectProject } from './engine.js';
+import { TAG_MAX, TAG_LEN, TAG_MORE, TAG_TYPES, TAG_LOOKS, TAG_CHOICES, normTagStyle, moveTags, floatTags } from './tags.js';
 import { openDeck } from './deck.js';
 import { OBJECTS, OBJECT_GROUPS, OBJECT_BY_ID, objectView, defaultPose } from './objects.js';
 import { PARTS, partsOf, labelSlots, LABEL_MAX } from './parts.js';
@@ -16,7 +17,7 @@ import { themeD3, themeIsDark } from './themes.js';
 import { addAsset, assetURL, assetMeta, assetsOf, hasAsset } from './assets.js';
 import { ENTRANCES, LOOPS, TEXT_FX, TRANSITIONS, EASES, DIRS, motionCSS, playItem, playText, resetText, playTransition, entranceMoves, entranceTurns, loopSizes, groupPivot } from './motion.js';
 import { THEME_GROUPS, themeSwatch, themeName, fillStills } from './theme-gallery.js';
-import { slideBox, LAYOUT_INFO, placeTags, fmtStyle } from './slide-render.js';
+import { slideBox, LAYOUT_INFO, placeTags, fmtStyle, stillQuery } from './slide-render.js';
 import { ICON_GROUPS, ICON_NOTICE, hasIcon, iconSVG, iconLabel, searchIcons } from './icons.js';
 import { themeIssues } from './color.js';
 import { LANGS } from './code.js';
@@ -84,6 +85,8 @@ function build(){
     else if (t.matches('input[data-mtr]')) setMotionTune(t.dataset.mtr, t.value);
     else if (t.matches('input[data-opr]')) setObjPart(t.dataset.opr, t.value, true);
     else if (t.matches('input[data-olab]')) setObjLabel(t.dataset.olab, t.value);
+    else if (t.matches('input[data-owt]')) setOwnText(+t.dataset.owt, 't', t.value);
+    else if (t.matches('input[data-owd]')) setOwnText(+t.dataset.owd, 'd', t.value);
     else if (t.id === 'ed-icon-q'){ icQ = t.value; paintIcons(); }
     else if (t.id === 'ed-i3-q'){ i3Q = t.value; paintIcon3(); }
     else if (t.id === 'ed-obj-q'){ objQ = t.value; findObjects(); }
@@ -98,7 +101,7 @@ function build(){
     else if (t.matches('input[data-ov]')) objViewDone();
     else if (t.matches('input[data-mtr]')) motionTuneDone(t.dataset.mtr);
     else if (t.matches('input[data-opr]')) objViewDone();
-    else if (t.matches('input[data-olab]')){ lastMerge = null; refreshThumb(ed.at); }
+    else if (t.matches('input[data-olab], input[data-owt], input[data-owd]')){ lastMerge = null; refreshThumb(ed.at); }
     else if (t.matches('#ed-tools select[data-ipsel]')) itemAction(t.dataset.ipsel, t.value);
   });
   $('ed-notes-text').addEventListener('input', onNotes);
@@ -268,6 +271,8 @@ function drawStrip(){
 function drawFly(){
   const f = $('ed-fly'), inn = $('ed-fly-in');
   f.classList.toggle('open', !!ed.fly);
+  /* The motion dots on the slide show only while the Motion panel is open (styles.css). */
+  $('editor').classList.toggle('mo-open', ed.fly === 'motion');
   if (!ed.fly){ inn.innerHTML = ''; return; }
   drawFlyPanel(inn);
   if (ed.fly === 'theme') fillStills(inn);
@@ -303,6 +308,8 @@ function drawFlyPanel(inn){
         (used.length ? '<h4 style="margin-top:22px">In this deck</h4><div class="ed-imgs">' + used.map(function(id){ return '<button data-img-add="' + id + '" title="Add it again"><img src="' + assetURL(id) + '" alt="" draggable="false"></button>'; }).join('') + '</div>' : '') +
         '<h4 style="margin-top:22px">Good to know</h4><p>Big photos are made smaller automatically (longest side 2400 px). GIFs stay animated.</p>' +
         '<p>Free photos: Unsplash and Pexels. GIFs: GIPHY. Check each site\'s license, and keep the source if you show it in class.</p>';
+    } else if (ed.fly === 'labels'){
+      inn.innerHTML = ownPanel();
     } else if (ed.fly === 'motion'){
       inn.innerHTML = motionPanel();
     } else if (ed.fly === 'obj'){
@@ -341,12 +348,12 @@ function drawFlyPanel(inn){
    applies one to the selected items; in the 3D panel, with no 3D object selected, it places a new
    object. "Save as preset" asks for a name in place. The x asks once ("Delete?") before it deletes.
    Presets are not part of the deck's undo: they belong to the app, not to one deck. */
-const PS_LABEL = { object: 'My 3D presets', motion: 'My motion presets' };
+const PS_LABEL = { object: 'My 3D presets', motion: 'My motion presets', label: 'My label styles' };
 function presetList(kind){
   const list = Store.presets.filter(function(p){ return p.kind === kind; });
   if (!list.length) return '';
   return '<h4>' + PS_LABEL[kind] + '</h4><div class="ed-chips ed-ps">' + list.map(function(p){
-    const sub = kind === 'object' ? (OBJECT_BY_ID[p.data.kind] ? OBJECT_BY_ID[p.data.kind].name : '') : [p.data.in, p.data.text, p.data.loop].filter(Boolean).join(' \u00B7 ');
+    const sub = kind === 'object' ? (OBJECT_BY_ID[p.data.kind] ? OBJECT_BY_ID[p.data.kind].name : '') : (kind === 'label' ? [p.data.point, p.data.box, p.data.color] : [p.data.in, p.data.text, p.data.loop]).filter(Boolean).join(' \u00B7 ');
     const conf = ed.pdel === p.id;
     return '<span class="ed-psc"><button data-pa="' + p.id + '" title="' + esc(sub ? 'Apply: ' + sub : 'Apply') + '">' + esc(p.name) + '</button><button class="x' + (conf ? ' conf' : '') + '" data-pd="' + p.id + '" title="Delete this preset" aria-label="Delete preset ' + esc(p.name) + '">' + (conf ? 'Delete?' : '\u00D7') + '</button></span>';
   }).join('') + '</div><button class="ed-pexp" data-pexp="1">Export presets</button>';
@@ -370,6 +377,7 @@ function presetAction(t){
     if (!name){ ui.toast('Give the preset a name'); if (f) f.focus(); return; }
     let data = null;
     if (ds.psok === 'object'){ const it = selItem(); if (it && it.type === 'object3d') data = clone(it.props); }
+    else if (ds.psok === 'label'){ const it = ownItem(); if (it && it.props.tags) data = normTagStyle(it.props.tagStyle); }
     else { const it = motionIds().map(function(id){ return findItem(ed.deck, id); }).find(function(x){ return x && x.anim; }); if (it) data = clone(it.anim); }
     const p = data && addPreset(ds.psok, name, data);
     ed.psave = null; drawFly();
@@ -386,7 +394,9 @@ function presetAction(t){
   if (ds.pa){
     const p = Store.presets.find(function(x){ return x.id === ds.pa; }); if (!p) return;
     ed.pdel = null;
-    if (p.kind === 'object') applyObjectPreset(p); else applyMotionPreset(p);
+    if (p.kind === 'object') applyObjectPreset(p);
+    else if (p.kind === 'label'){ const it = ownItem(); if (it && it.props.tags) ownEdit(function(q){ q.tagStyle = normTagStyle(p.data); }); else ui.toast('Select an item that has labels first'); }
+    else applyMotionPreset(p);
   }
 }
 const VIEW_KEYS = ['yaw', 'pitch', 'zoom', 'pose', 'spin', 'parts'];
@@ -425,7 +435,7 @@ function objViewPanel(it){
       '<p>' + o[4] + '</p></div>';
   }).join('') +
     '<div class="ed-ovr"><div class="h"><span>Spin</span></div><div class="ed-chips"><button data-ovs="1" aria-pressed="' + (p.spin !== false) + '">On</button><button data-ovs="0" aria-pressed="' + (p.spin === false) + '">Off</button></div>' +
-    '<p>The slow turn and sway of the whole object. Its parts still move.</p></div>' + partsPanel(p) + labelsPanel(p) +
+    '<p>The slow turn and sway of the whole object. Its parts still move.</p></div>' + partsPanel(p) + labelsPanel(p) + '<p class="ed-fts ed-pth">My labels</p><button class="btn btn-ghost sm" data-own="open">+ My own labels</button>' +
     '<div class="ed-mbtns"><button class="btn btn-ghost sm" data-ovr="1"' + (changed ? '' : ' disabled') + '>Reset to default</button>' +
     '<button class="btn btn-ghost sm" data-ps="object">Save as preset</button></div>' + presetSave('object', def ? def.name : '') + '</div>';
 }
@@ -504,6 +514,126 @@ function setObjLabel(i, raw){
 }
 /* While typing, keep spaces as typed (trimming would eat the space before the next word). */
 function labelsKeep(a){ const out = a.slice(); while (out.length && !out[out.length - 1]) out.pop(); return out.some(function(t){ return t.trim(); }) ? out : null; }
+/* ---------- My labels (1.9.0, tags.js) ----------
+   Your own tags on a 3D object, an icon or a picture: add, name, then drag the point and the words
+   on the slide. A point on a 3D object is kept on the model, so it turns with it. */
+function ownItem(){ const it = !ed.multi.length && selItem(); return it && TAG_TYPES.indexOf(it.type) >= 0 ? it : null; }
+function ownPanel(){
+  const it = ownItem();
+  if (!it) return '<h4>My labels</h4><p>Select a 3D object, an icon or a picture on the slide, then add labels to it.</p>' + presetList('label');
+  const tags = it.props.tags || [], s = normTagStyle(it.props.tagStyle), card = s.box === 'card';
+  let h = '<h4>My labels</h4><p>Then <b>drag</b> each point to the part, and the words where you like.</p>' +
+    '<button class="btn btn-primary sm" data-own="add"' + (tags.length >= TAG_MAX ? ' disabled' : '') + '>+ Add label</button><div class="ed-labs">' + tags.map(function(t, i){
+      return '<div class="ed-own"><b>' + (i + 1) + '</b><input type="text" data-owt="' + i + '" maxlength="' + TAG_LEN + '" value="' + esc(t.t) + '" placeholder="Name" aria-label="Label ' + (i + 1) + '" autocomplete="off">' +
+        '<button data-own="del" data-i="' + i + '" title="Remove this label" aria-label="Remove label ' + (i + 1) + '">\u00D7</button>' +
+        (card ? '<input type="text" class="more" data-owd="' + i + '" maxlength="' + TAG_MORE + '" value="' + esc(t.d || '') + '" placeholder="One sentence (' + TAG_MORE + ' letters at most)" aria-label="Sentence for label ' + (i + 1) + '" autocomplete="off">' : '') + '</div>';
+    }).join('') + '</div>';
+  if (!tags.length) return h + presetList('label');
+  const on = function(style){ return TAG_CHOICES.every(function(c){ return c[0] === 'circle' || style[c[0]] === s[c[0]]; }); };
+  h += '<p class="ed-fts ed-pth">Look</p><div class="ed-chips">' + TAG_LOOKS.map(function(l){ return '<button data-own="look" data-v="' + l[0] + '" aria-pressed="' + on(l[2]) + '">' + l[1] + '</button>'; }).join('') + '</div>' +
+    presetList('label') + TAG_CHOICES.filter(function(c){ return c[0] !== 'circle' || s.point === 'area'; }).map(function(c){
+      return '<p class="ed-fts ed-pth">' + c[1] + '</p><div class="ed-chips">' + c[2].map(function(o){ return '<button data-own="ch" data-k="' + c[0] + '" data-v="' + o[0] + '" aria-pressed="' + (s[c[0]] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    }).join('');
+  return h + '<p class="ed-fts ed-pth">My own style</p><button class="btn btn-ghost sm" data-ps="label">Save as my style</button>' + presetSave('label', '');
+}
+/* Where the points of an item's labels show on its still picture (3D points only). */
+function ownPoints(it){
+  const tags = it.props.tags || [];
+  return it.type === 'object3d' ? objectProject(stillQuery(it, ed.deck.theme), tags) : [];
+}
+function ownPick(it, p){ return it.type === 'object3d' ? objectPick(stillQuery(it, ed.deck.theme), p[0], p[1]) : null; }
+/* A starting place for label number n: the point near the middle, the words beside the item,
+   inside the slide. */
+function ownPlace(it, n, number){
+  const p = [[.4, .34], [.6, .34], [.5, .62], [.36, .5], [.64, .5], [.5, .22]][n % 6];
+  const q = number ? [.15 + (n % 3) * .35, 1.08 + Math.floor(n / 3) * .13]
+    : [n % 2 ? 1.02 : -.02, [.18, .18, .8, .8, .5, .5][n % 6] + Math.floor(n / 6) * .12];
+  q[0] = (clamp(it.x + q[0] * it.w, 205, 1715) - it.x) / it.w;
+  q[1] = (clamp(it.y + q[1] * it.h, 40, 1015) - it.y) / it.h;
+  return { p: p, q: q };
+}
+function ownEdit(fn, opt){
+  const it = ownItem(); if (!it) return;
+  const id = it.id;
+  change(function(d){
+    const p = findItem(d, id).props, tags = (p.tags || []).slice();
+    fn(p, tags);
+    if (tags.length){ p.tags = tags; p.tagStyle = normTagStyle(p.tagStyle); } else { delete p.tags; delete p.tagStyle; }
+  }, opt);
+}
+function ownAction(t){
+  const ds = t.dataset, it = ownItem();
+  if (ds.own === 'open'){ ed.fly = 'labels'; draw(); return; }
+  if (!it) return;
+  if (ds.own === 'add'){
+    const n = (it.props.tags || []).length; if (n >= TAG_MAX) return;
+    const tag = ownPlace(it, n, normTagStyle(it.props.tagStyle).point === 'number'), m = ownPick(it, tag.p) || ownPick(it, [.5, .45]);
+    tag.t = ''; if (m) Object.assign(tag, m);
+    ownEdit(function(p, tags){ tags.push(tag); });
+    const f = document.querySelector('#ed-fly-in input[data-owt="' + n + '"]'); if (f) f.focus();
+  } else if (ds.own === 'del') ownEdit(function(p, tags){ tags.splice(+ds.i, 1); });
+  else if (ds.own === 'look'){
+    const l = TAG_LOOKS.find(function(x){ return x[0] === ds.v; });
+    if (l) ownEdit(function(p, tags){
+      const was = normTagStyle(p.tagStyle).point === 'number', now = l[2].point === 'number';
+      p.tagStyle = normTagStyle(Object.assign({}, p.tagStyle, l[2]));
+      /* Numbers keep their names in a key under the item. Words you have dragged stay put. */
+      if (was !== now) tags.forEach(function(g, i){
+        const old = ownPlace(it, i, was).q;
+        if (Math.abs(g.q[0] - old[0]) < .01 && Math.abs(g.q[1] - old[1]) < .01) tags[i] = Object.assign({}, g, { q: ownPlace(it, i, now).q });
+      });
+    });
+  } else if (ds.own === 'ch'){
+    const c = TAG_CHOICES.find(function(x){ return x[0] === ds.k; }), o = c && c[2].find(function(x){ return String(x[0]) === ds.v; });
+    if (o) ownEdit(function(p){ p.tagStyle = normTagStyle(p.tagStyle); p.tagStyle[ds.k] = o[0]; });
+  }
+}
+function setOwnText(i, key, raw){
+  const it = ownItem(); if (!it) return;
+  ownEdit(function(p, tags){ if (tags[i]){ tags[i] = Object.assign({}, tags[i]); if (raw || key === 't') tags[i][key] = raw; else delete tags[i][key]; } }, { merge: 'own:' + it.id + ':' + i + key, quiet: true });
+  drawCanvas();
+}
+/* The point or the words under the pointer (also through the selection frame). */
+function ownAt(x, y){
+  return document.elementsFromPoint(x, y).find(function(el){ return el.matches('#ed-canvas .u-own .own-p, #ed-canvas .u-own .own-t'); });
+}
+function dragOwn(e, hit){
+  const id = hit.closest('[data-item]').dataset.item, isP = hit.classList.contains('own-p'), i = +(isP ? hit.dataset.op : hit.dataset.ot);
+  e.preventDefault();
+  stopPreview();
+  if (ed.sel !== id || ed.multi.length) setSelection([id]);
+  if (ed.fly !== 'labels'){ ed.fly = 'labels'; draw(); }
+  const it = findItem(ed.deck, id); if (!it || !it.props.tags || !it.props.tags[i]) return;
+  if (it.locked){ lockedHint(e); return; }
+  const g = geom(), c = document.querySelector('#ed-canvas .u-box'), box = c.querySelector('[data-item="' + id + '"] .u-own'), key = isP ? 'p' : 'q';
+  const points = ownPoints(it), tags = clone(it.props.tags), rot = (it.rot || 0) * RAD, cos = Math.cos(rot), sin = Math.sin(rot);
+  const local = function(ev){
+    const r = c.getBoundingClientRect(), dx = (ev.clientX - r.left) / g.k - (it.x + it.w / 2), dy = (ev.clientY - r.top) / g.k - (it.y + it.h / 2);
+    return [(dx * cos + dy * sin) / it.w + .5, (dy * cos - dx * sin) / it.h + .5];
+  };
+  const start = local(e), from = (key === 'p' && points[i]) || tags[i][key];
+  let moved = false;
+  const move = function(ev){
+    if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return;
+    moved = true;
+    const now = local(ev);
+    tags[i][key] = [from[0] + now[0] - start[0], from[1] + now[1] - start[1]];
+    if (key === 'p') points[i] = null;
+    moveTags(box, { tags: tags, tagStyle: it.props.tagStyle }, it.w, it.h, points);
+  };
+  const up = function(){
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    swallowClick = true; setTimeout(function(){ swallowClick = false; }, 0);
+    if (!moved) return;
+    const at = tags[i][key], m = key === 'p' ? ownPick(it, at) : null;
+    change(function(d){
+      const t = findItem(d, id).props.tags[i];
+      t[key] = at;
+      if (key === 'p'){ delete t.m; delete t.n; if (m) Object.assign(t, m); }
+    });
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
 /* ---------- Icons (0.7.0, icons.js) ----------
    In the Shapes panel: a search field (English or French words), the groups, and a grid; a click
    adds the icon to the slide. The search text and the group stay while the editor is open. Only
@@ -1346,7 +1476,7 @@ function geom(){
 function dot(role){ return '<span class="dot" style="background:' + ed.deck.theme[role] + '"></span>'; }
 function toolsHTML(it){
   const p = it.props, pr = function(cond){ return ' aria-pressed="' + !!cond + '"'; };
-  const tail = '<span class="d"></span><button data-ip="cstyle" title="Copy style (Ctrl+Alt+C), then click an item to paste it"' + pr(painting) + '>' + svg('<rect x="2.5" y="2.5" width="9" height="4" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M11.5 4.5H13.5V8H8v2.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><rect x="6.8" y="10.5" width="2.4" height="3.5" rx=".8" fill="currentColor"/>', 16) + '</button>' +
+  const tail = '<span class="d"></span>' + (TAG_TYPES.indexOf(it.type) >= 0 ? '<button data-ip="labels" title="My labels: add names that point at parts"' + pr(!!p.tags) + '>Labels</button>' : '') + '<button data-ip="cstyle" title="Copy style (Ctrl+Alt+C), then click an item to paste it"' + pr(painting) + '>' + svg('<rect x="2.5" y="2.5" width="9" height="4" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M11.5 4.5H13.5V8H8v2.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><rect x="6.8" y="10.5" width="2.4" height="3.5" rx=".8" fill="currentColor"/>', 16) + '</button>' +
     (it.type !== 'object3d' ? '<button data-ip="motion" title="Motion: entrance, text effect, looping"' + pr(!!it.anim) + '>' + svg(ICON.motion) + '</button>' : '') +
     '<button data-ip="lock" title="' + (it.locked ? 'Unlock' : 'Lock position') + ' (Alt+Shift+L)"' + pr(it.locked) + '>' + svg(it.locked ? '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.4"/>' : '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>', 16) + '</button>' +
     '<button data-ip="front" title="Bring forward (Ctrl+])">' + svg('<path d="M8 12V4M4.5 7.5L8 4l3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>', 16) + '</button>' +
@@ -1434,13 +1564,13 @@ function autoOpenObj(){
   if (!it || it.type !== 'object3d' || ed.multi.length){ autoObj = null; return; }
   if (it.id === autoObj) return;
   autoObj = it.id;
-  const id = it.id, go = function(){ if (view.mode === 'editor' && ed.sel === id && ed.fly !== 'obj' && ed.fly !== 'theme'){ ed.fly = 'obj'; draw(); } };
-  if (ed.fly === 'obj' || ed.fly === 'theme') return;
+  const id = it.id, go = function(){ if (view.mode === 'editor' && ed.sel === id && ed.fly !== 'obj' && ed.fly !== 'theme' && ed.fly !== 'labels'){ ed.fly = 'obj'; draw(); } };
+  if (ed.fly === 'obj' || ed.fly === 'theme' || ed.fly === 'labels') return;
   if (ptrDown) window.addEventListener('pointerup', go, { once: true }); else go();
 }
 function drawSelection(){
   autoOpenObj();
-  if (ed.fly === 'motion' || ed.fly === 'obj'){ const key = ed.fly + ':' + ed.at + ':' + selectedIds().join(); if (key !== lastMoKey){ lastMoKey = key; const fi = $('ed-fly-in'), top = fi.scrollTop; drawFly(); fi.scrollTop = top; } }
+  if (ed.fly === 'motion' || ed.fly === 'obj' || ed.fly === 'labels'){ const key = ed.fly + ':' + ed.at + ':' + selectedIds().join(); if (key !== lastMoKey){ lastMoKey = key; const fi = $('ed-fly-in'), top = fi.scrollTop; drawFly(); fi.scrollTop = top; } }
   ['ed-sel', 'ed-tools', 'ed-fsel'].forEach(function(id){ const n = $(id); if (n) n.remove(); });
   document.querySelectorAll('#ed-canvas .ed-guide, #ed-canvas .ed-msel, #ed-canvas .ed-measure, #ed-canvas .ed-mtag').forEach(function(n){ n.remove(); });
   const g = geom(), c = $('ed-canvas');
@@ -1816,6 +1946,9 @@ function bindItems(){
   c.addEventListener('pointerdown', function(e){
     if (e.button !== 0) return;
     swallowClick = false;
+    /* A point or the words of one of your own labels. */
+    const lab = !painting && !e.shiftKey && !e.target.closest('#ed-tools') && ownAt(e.clientX, e.clientY);
+    if (lab){ if (editing) editing.el.blur(); dragOwn(e, lab); return; }
     /* The floating toolbar can cover another item: Shift + click on it reaches the item below
        (and the toolbar button under the pointer does not fire). */
     if (e.target.closest('#ed-tools')){
@@ -1960,6 +2093,7 @@ function itemAction(act, v){
   if (act === 'del'){ ed.sel = null; change(function(d){ const a = d.slides[ed.at].items; a.splice(a.findIndex(function(i){ return i.id === id; }), 1); tidyGroups(a); }); return; }
   if (act === 'cstyle'){ if (painting) stopPainting(); else if (copyStyle(it)) startPainting(); return; }
   if (act === 'motion'){ ed.fly = 'motion'; draw(); return; }
+  if (act === 'labels'){ ed.fly = 'labels'; draw(); return; }
   if (act === 'replace'){ imgReplace = id; $(it.type === 'video' ? 'ed-vid-file' : 'ed-img-file').click(); return; }
   if (act === 'natural'){
     const m = assetMeta(it.props.asset); if (!m){ ui.toast('The image is not in this browser'); return; }
@@ -2041,6 +2175,7 @@ function previewObject(it){
   const gl = $('gl'); gl.style.zIndex = 6; gl.style.opacity = 1;
   showObjects([{ key: 'ed:' + id, kind: p.kind, color: ed.deck.theme[p.color] || ed.deck.theme.accent, look: themeD3(ed.deck.theme), dark: themeIsDark(ed.deck.theme), plays: 1, speed: p.speed, view: objectView(p), parts: p.parts,
     labels: p.labels, onAnchors: p.labels ? function(pts){ placeTags(document.querySelector(sel), pts); } : null,
+    onFrame: p.tags ? function(project){ floatTags(id, document.querySelector(sel), p, p.tags.map(project)); } : null,
     getRect: function(){ const e = document.querySelector(sel); return e && e.getBoundingClientRect(); } }]);
   playT = setInterval(function(){ if (!objectsMoving()) stopPreview(); }, 250);
 }
@@ -2340,6 +2475,7 @@ function onClick(e){
   const g = t.closest('[data-go]'); if (g){ go(+g.dataset.go); return; }
   if (swallowClick && t.closest('#ed-canvas')){ swallowClick = false; return; }
   const ip = t.closest('#ed-tools [data-ip]'); if (ip){ if (ed.multi.length) multiAction(ip.dataset.ip); else itemAction(ip.dataset.ip, ip.dataset.v); return; }
+  const own = t.closest('[data-own]'); if (own){ ownAction(own); return; }
   const icChip = t.closest('[data-icg]'); if (icChip){ icG = +icChip.dataset.icg; icQ = ''; const f = $('ed-icon-q'); if (f) f.value = ''; paintIcons(); return; }
   const ad = t.closest('[data-add]'); if (ad){ addItem(ad.dataset.add); return; }
   const ia = t.closest('[data-img]'); if (ia){ imgReplace = null; $('ed-img-file').click(); return; }

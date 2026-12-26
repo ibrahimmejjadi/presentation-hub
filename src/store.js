@@ -3,6 +3,7 @@ import { THEMES, FONTS } from './themes.js';
 import { ENTRANCES, LOOPS, TEXT_FX, TRANSITIONS, EASES, DIRS } from './motion.js';
 import { partsStored, labelsStored } from './parts.js';
 import { dbOp } from './db.js';
+import { normTags, normTagStyle, TAG_TYPES } from './tags.js';
 import { ASSET_RE, assetsOf, embedAssets, importAssets, writeFolderAssets, readFolderAssets } from './assets.js';
 export { THEMES, FONTS };
 
@@ -117,6 +118,8 @@ export function normItem(it){
     /* Settings for the object's parts (Phase 4b, parts.js), only the changed ones. */
     const ps = partsStored(o.props.kind, p.parts); if (ps) o.props.parts = ps;
   }
+  /* Your own labels (1.9.0, tags.js), only stored when used. */
+  if (TAG_TYPES.indexOf(it.type) >= 0){ const tg = normTags(p.tags); if (tg){ o.props.tags = tg; o.props.tagStyle = normTagStyle(p.tagStyle); } }
   /* Items grouped together share a group id (only stored when set, so older decks are unchanged). */
   if (okId(it.group)) o.group = it.group;
   /* A locked item cannot be moved, resized, turned or deleted until it is unlocked. */
@@ -441,12 +444,13 @@ export async function importText(text){
 export const PS_KEY = 'ph-presets-v1', PRESETS_FILE = 'presentation-hub-presets.json';
 const OBJ_KEYS = ['kind', 'color', 'speed', 'plays', 'yaw', 'pitch', 'zoom', 'pose', 'spin', 'parts'];
 export function normPreset(p){
-  if (!p || typeof p !== 'object' || (p.kind !== 'object' && p.kind !== 'motion')) return null;
+  if (!p || typeof p !== 'object' || (p.kind !== 'object' && p.kind !== 'motion' && p.kind !== 'label')) return null;
   let data = null;
   if (p.kind === 'object'){
     const it = normItem({ type: 'object3d', props: p.data || {} });
     if (it){ data = {}; OBJ_KEYS.forEach(function(k){ if (it.props[k] !== undefined) data[k] = it.props[k]; }); }
-  } else {
+  } else if (p.kind === 'label') data = normTagStyle(p.data);
+  else {
     const it = normItem({ type: 'text', anim: p.data || {} });
     data = it && it.anim ? it.anim : null;
   }

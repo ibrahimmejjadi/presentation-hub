@@ -12,6 +12,7 @@ import { BUILDERS, PLAYBACK } from './scenes/index.js';
 import { DECKS } from './content/decks.js';
 import { OBJECT_BY_ID } from './objects.js';
 import { restTime, sceneTime as objectTime } from './playback.js';
+import { clearFloats } from './tags.js';
 
 const canvas = $('gl'), stage = $('stage');
 export let W = innerWidth, H = innerHeight;
@@ -218,14 +219,16 @@ function showLeads(b, labels){ if (b.leads) b.leads.forEach(function(g, i){ if (
 export function showObjects(list){
   if (!renderer) return;
   const now = clockNow();
+  clearFloats();
   objs = list.map(function(o){
     const it = instance(o.key, o.kind, o.color, o.look, o.dark, o.parts || null); if (!it) return null;
-    it.getRect = o.getRect; it.plays = o.plays == null ? 3 : o.plays; it.speed = o.speed || 1; it.forever = !!o.forever; it.view = o.view || null; it.onAnchors = o.onAnchors || null; it.labels = o.labels || null;
+    it.getRect = o.getRect; it.plays = o.plays == null ? 3 : o.plays; it.speed = o.speed || 1; it.forever = !!o.forever; it.view = o.view || null; it.onAnchors = o.onAnchors || null; it.labels = o.labels || null; it.onFrame = o.onFrame || null;
     arm(it, now); return it;
   }).filter(Boolean);
   dirty = true;
 }
 export function hideObjects(){
+  clearFloats();
   if (!objs.length) return;
   objs = []; dirty = true;
   if (renderer){ renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.clear(); }
@@ -249,6 +252,7 @@ function drawObjects(now){
     renderer.toneMappingExposure = it.b.exposure || EXPOSURE;
     renderer.render(it.b.scene, objCam);
     if (it.onAnchors && it.b.anchors) it.onAnchors(anchorPoints(it.b));
+    if (it.onFrame) it.onFrame(function(tag){ return tag.m ? projectTag(it.b, tag) : null; });
   });
   renderer.toneMappingExposure = EXPOSURE;
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
@@ -291,6 +295,49 @@ export function objectStill(kind, color, w, h, look, dark, view, parts, labels){
   layout();
   stills[k] = url;
   return url;
+}
+/* ---- Your own labels (tags.js): points kept on the 3D model ---- */
+/* A label's point is kept in the group that holds the part it was dropped on (n: the child numbers
+   from the main group down), so it follows a part that turns on its own. null if that group is gone. */
+function projectTag(b, tag){
+  let o = b.g;
+  (tag.n || []).forEach(function(i){ o = o && o.children[i]; });
+  if (!o) return null;
+  aV.set(tag.m[0], tag.m[1], tag.m[2]); o.localToWorld(aV); aV.project(objCam);
+  return [(aV.x + 1) / 2, (1 - aV.y) / 2];
+}
+/* The object in the pose and camera of its still picture, without drawing it. q: the same
+   settings as objectStill { kind, color, w, h, look, dark, view, parts }. */
+function posed(q){
+  if (!renderer || !OBJECT_BY_ID[q.kind]) return null;
+  const lk = (q.look ? q.look.id : '') + (!q.look && q.dark === false ? '|light' : ''), ps = q.parts ? JSON.stringify(q.parts) : '';
+  const it = instance('still:' + q.kind + '|' + (q.color || '') + '|' + lk + '|' + ps, q.kind, q.color, q.look, q.dark, q.parts || null);
+  it.plays = 3; it.b.end = restTime(it.def.loop, restOf(it.def, q.view), 3);
+  objCam.aspect = q.w / q.h; objCam.updateProjectionMatrix(); objCam.updateMatrixWorld();
+  it.b.update(objectTime(it.b, 0, true));
+  applyView(it.b, q.view, q.w / q.h);
+  it.b.scene.updateMatrixWorld(true);
+  return it;
+}
+export function objectProject(q, tags){
+  const it = posed(q);
+  return tags.map(function(t){ return it && t.m ? projectTag(it.b, t) : null; });
+}
+const ray = new THREE.Raycaster();
+/* The point of the model under (u, v) of its still picture, or null off the model. */
+export function objectPick(q, u, v){
+  const it = posed(q); if (!it) return null;
+  ray.setFromCamera({ x: u * 2 - 1, y: 1 - v * 2 }, objCam);
+  const hit = ray.intersectObject(it.b.g, true).find(function(h){
+    if (!h.object.isMesh) return false;
+    for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  });
+  if (!hit) return null;
+  const group = hit.object === it.b.g ? it.b.g : hit.object.parent, n = [];
+  for (let o = group; o && o !== it.b.g; o = o.parent) n.unshift(o.parent.children.indexOf(o));
+  const p = group.worldToLocal(hit.point.clone());
+  return { m: [p.x, p.y, p.z].map(function(v){ return Math.round(v * 1000) / 1000; }), n: n };
 }
 export function setScene(key, instant, atRest){
   if (!renderer || !built[key]) return;
