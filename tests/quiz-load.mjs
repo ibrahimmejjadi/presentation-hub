@@ -1,0 +1,12 @@
+/* 60 phones on the laptop's server, straight against the game rules (no window): node tests/quiz-load.mjs */
+import { createRequire } from 'node:module'; import http from 'node:http'; import { createGame } from '../src/quiz.js';
+process.env.PH_REMOTE_HOST = '127.0.0.1'; const srv = createRequire(import.meta.url)('../electron/quiz-server.cjs'), on = {}, sleep = ms => new Promise(r => setTimeout(r, ms));
+const game = createGame({ questions: [{ type: 'choice', id: 'a', text: 'Q?', time: 20, answers: [{ t: 'a', ok: true }, { t: 'b', ok: false }] }] }), ids = new Set();
+const push = () => { const o = {}, now = Date.now(); ids.forEach(i => { const s = game.forPlayer(i); if (s.phase === 'question'){ s.wait = Math.max(0, s.opensAt - now); s.left = s.endsAt - now; delete s.opensAt; delete s.endsAt; } o[i] = s; }); on['quiz-state'](null, structuredClone(o)); };
+const win = { isDestroyed: () => false, webContents: { send: (c, m) => setImmediate(() => { if (m.type === 'join'){ const r = game.join(m.id, m.name); ids.add(m.id); on['quiz-reply'](null, m.req, r); } else if (m.type === 'here') game.join(m.id); else if (m.type === 'leave') game.leave(m.id); else if (m.type === 'answer') game.answer(m.id, m.a, m.at); push(); }) } };
+srv.init({ handle: (n, f) => { on[n] = f; }, on: (n, f) => { on[n] = f; } }, () => win); const i = await on['quiz-start']();
+const post = (p, b) => fetch('http://127.0.0.1:' + i.port + p, { method: 'POST', body: JSON.stringify(b) }).then(r => r.json()), ph = [];
+for (let k = 0; k < 60; k += 20) ph.push(...await Promise.all(Array.from({ length: 20 }, (_, n) => post('/api/join', { code: i.code, name: 'P' + (k + n) }))));
+ph.forEach(me => { http.get({ host: '127.0.0.1', port: i.port, path: '/api/events?id=' + me.id + '&k=' + me.k, agent: false }, res => { let s = ''; res.on('data', d => { s += d; let e; while ((e = s.indexOf('\n\n')) >= 0){ const m = /data: (.*)/.exec(s.slice(0, e)); s = s.slice(e + 2); if (m) me.s = JSON.parse(m[1]); } }); res.on('error', () => {}); }).on('error', () => {}); });
+await sleep(400); game.ask(0, Date.now() - 3000); push(); await sleep(100); await Promise.all(ph.map((p, n) => post('/api/answer', { id: p.id, k: p.k, a: n % 2 }))); await sleep(50); const closed = game.tick(Date.now()); push();
+for (const ms of [50, 250, 700]){ await sleep(ms); console.log('after', ms, 'ms, phones with a place:', ph.filter(p => p.s?.place).length, '/ 60; closed', closed, game.g.phase); } srv.stop(); process.exit(0);

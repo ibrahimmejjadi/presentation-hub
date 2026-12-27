@@ -10,12 +10,13 @@ const AUTO_KEY = 'ph-update-auto', $ = function(id){ return document.getElementB
 let st = { step: 'ask' };
 const auto = function(){ try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; } };
 const WHY = {
-  offline: 'GitHub could not be reached. Check your internet connection and try again.',
-  busy: 'GitHub is receiving too many questions from your network. Try again in an hour.',
-  answer: 'GitHub gave an answer the app does not understand. Try again later.',
+  offline: 'The newest version could not be looked up. Check your internet connection and try again.',
+  busy: 'Too many people on your network are asking at the same time. Try again in an hour.',
+  answer: 'The answer was not clear. Try again later.',
   download: 'The download stopped. Check your connection and try again.',
   check: 'The downloaded file is not the one published, so it was thrown away. Nothing was installed. Try again, and if it happens twice, report it.',
-  start: 'Windows did not start the installer. You can download it from the page instead.',
+  start: 'Windows did not start the new version. You can get it from the page instead.',
+  place: 'The new file could not be put in place of this one: the folder may be read-only, or the drive is full. Nothing was changed.',
   cancelled: '', nothing: 'Check for updates again first.', running: 'A download is already running.'
 };
 const btn = function(act, text, main){ return '<button type="button" class="btn ' + (main ? 'btn-primary' : 'btn-ghost') + '" data-act="' + act + '">' + text + '</button>'; };
@@ -27,15 +28,15 @@ function notesHTML(t){
 }
 function body(){
   const r = st.r || {}, foot = function(b){ return '<div class="actions">' + b + '</div>'; };
-  if (st.step === 'checking') return '<p>Asking GitHub for the latest version...</p>' + foot(btn('dlg-close', 'Close'));
+  if (st.step === 'checking') return '<p>Looking for the newest version...</p>' + foot(btn('dlg-close', 'Close'));
   if (st.step === 'latest') return '<p><b>You have the latest version</b>, ' + esc(APP_VERSION) + '.</p>' + foot(btn('up-check', 'Check again') + btn('dlg-close', 'Close', true));
   if (st.step === 'found') return '<p><b>Version ' + esc(r.latest) + ' is available.</b> You have ' + esc(APP_VERSION) + '.</p>' + notesHTML(r.notes) +
-    (r.canInstall ? '<p>Your decks and settings stay as they are. The app closes for about a minute, then opens again.</p>' + foot(btn('dlg-close', 'Later') + btn('up-get', 'Download (' + mb(r.size) + ')', true)) :
-      '<p>' + (r.mode === 'portable' ? 'This is the portable version: download the new file and use it instead of this one. Your decks are kept.' : (r.mode === 'private' ? 'This copy is a private build, so it is not replaced by the public one.' : 'Download it from the page.')) + '</p>' + foot(btn('dlg-close', 'Later') + btn('up-page', 'Open the download page', true)));
+    (r.canInstall ? '<p>Your decks and settings stay as they are. It downloads here, then the app closes for about a minute and opens again by itself.</p>' + foot(btn('dlg-close', 'Later') + btn('up-get', 'Update now (' + mb(r.size) + ')', true)) :
+      '<p>' + (r.mode === 'private' ? 'This copy is a private build, so it does not update itself. Install the public version once, and the next ones come by themselves.' : 'The file is not ready yet. Try again in a few minutes.') + '</p>' + foot(btn('dlg-close', 'Later', r.mode !== 'private') + (r.mode === 'private' ? btn('up-page', 'Open the download page', true) : '')));
   if (st.step === 'loading') return '<p>Downloading version ' + esc(r.latest) + '...</p><div class="up-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + (st.pc || 0) + '"><i style="width:' + (st.pc || 0) + '%"></i></div><p class="hint" id="up-pc">' + (st.pc || 0) + '% of ' + mb(r.size) + '</p>' + foot(btn('up-cancel', 'Cancel'));
   if (st.step === 'ready') return '<p><b>Version ' + esc(r.latest) + ' is downloaded and checked.</b> The app will close, update, and open again.</p>' + foot(btn('dlg-close', 'Later') + btn('up-install', 'Update now', true));
   if (st.step === 'installing') return '<p>Closing the app to update it. It opens again by itself in about a minute.</p>';
-  if (st.step === 'error') return '<p>' + esc(WHY[st.error] || 'Something went wrong. Try again.') + '</p>' + foot(btn('up-page', 'Open the download page') + btn('up-check', 'Try again', true));
+  if (st.step === 'error') return '<p>' + esc(WHY[st.error] || 'Something went wrong. Try again.') + '</p>' + foot((st.error === 'start' || st.error === 'place' ? btn('up-page', 'Open the download page') : btn('dlg-close', 'Close')) + btn('up-check', 'Try again', true));
   return '';
 }
 function paint(){
@@ -61,7 +62,11 @@ async function get(){
     const b = document.querySelector('.up-bar'), t = $('up-pc'); if (b){ b.setAttribute('aria-valuenow', pc); b.firstChild.style.width = pc + '%'; } if (t) t.textContent = pc + '% of ' + mb(st.r.size);
   });
   let r; try { r = await desk.download(); } catch (e) { r = { ok: false, error: 'download' }; }
-  off(); st = r.ok ? { step: 'ready', r: st.r } : (r.error === 'cancelled' ? { step: 'found', r: st.r } : { step: 'error', error: r.error, r: st.r }); paint();
+  off();
+  /* One click does it all, as long as this window is still open. Someone who went back to work decides when. */
+  const open = $('up-body') && !$('dlg').hidden;
+  st = r.ok ? { step: 'ready', r: st.r } : (r.error === 'cancelled' ? { step: 'found', r: st.r } : { step: 'error', error: r.error, r: st.r }); paint();
+  if (r.ok && open) install();
 }
 async function install(){
   st = { step: 'installing', r: st.r }; paint();

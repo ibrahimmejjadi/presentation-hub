@@ -40,6 +40,27 @@ export function setHash(h){ try { history.replaceState(null, '', '#' + h); } cat
    the objects start (like the built-in decks' scene swap). The still pictures under them are
    hidden while the live objects are drawn. */
 let objT = 0;
+/* The 3D objects with something in front of them: a later item over their box (or a later object that
+   is itself covered). They play on a canvas of their own, at their place among the items. */
+function coveredObjects(items, root){
+  const own = {};
+  const box = function(it){
+    const el = it.type === 'text' && root && root.querySelector('[data-item="' + it.id + '"]'), h = Math.max(it.h, el ? el.scrollHeight : 0);
+    if (!it.rot) return [it.x, it.y, it.x + it.w, it.y + h];
+    const d = Math.hypot(it.w, h) / 2, cx = it.x + it.w / 2, cy = it.y + h / 2; return [cx - d, cy - d, cx + d, cy + d];
+  };
+  for (let k = items.length - 1; k >= 0; k--){
+    if (items[k].type !== 'object3d') continue;
+    const a = box(items[k]);
+    own[items[k].id] = items.slice(k + 1).some(function(j){
+      if (j.type === 'object3d' && !own[j.id]) return false;
+      if (j.type === 'connector') return true;
+      const b = box(j); return b[0] < a[2] && b[2] > a[0] && b[1] < a[3] && b[3] > a[1];
+    });
+  }
+  return own;
+}
+function ownCanvas(el){ const c = document.createElement('canvas'); c.className = 'own3d'; c.width = c.height = 1; el.insertBefore(c, el.firstChild); return c; }
 function playSlideObjects(i){
   clearTimeout(objT);
   const gl = $('gl'), s = view.cur.slides[i];
@@ -48,12 +69,13 @@ function playSlideObjects(i){
   clearFloats();
   objT = setTimeout(function(){
     stage.querySelectorAll('.u-obj.is-playing').forEach(function(n){ n.classList.remove('is-playing'); });
+    stage.querySelectorAll('.own3d').forEach(function(n){ n.remove(); });
     if (!items.length){ hideObjects(); return; }
-    const t = view.cur.theme;
+    const t = view.cur.theme, own = coveredObjects(s.items, slideEls()[i]);
     showObjects(items.map(function(it){
       const sel = '.slide[data-i="' + i + '"] [data-item="' + it.id + '"]', el = stage.querySelector(sel);
       if (el) el.classList.add('is-playing');
-      return { key: 'p:' + it.id, kind: it.props.kind, color: t[it.props.color] || t.accent, look: themeD3(t), dark: themeIsDark(t), plays: it.props.plays, speed: it.props.speed, view: objectView(it.props), parts: it.props.parts, forever: true,
+      return { key: 'p:' + it.id, kind: it.props.kind, color: t[it.props.color] || t.accent, look: themeD3(t), dark: themeIsDark(t), plays: it.props.plays, speed: it.props.speed, view: objectView(it.props), parts: it.props.parts, forever: true, own: el && own[it.id] ? ownCanvas(el) : null,
         labels: it.props.labels, onAnchors: it.props.labels ? function(pts){ placeTags(stage.querySelector(sel), pts); } : null,
         onFrame: it.props.tags ? function(project){ floatTags(it.id, stage.querySelector(sel), it.props, it.props.tags.map(project)); } : null,
         getRect: function(){ const e = stage.querySelector(sel); return e && e.getBoundingClientRect(); } };
@@ -85,6 +107,7 @@ function paintSteps(i){
 /* Show the slide at step k; the items that just appeared play their entrance (or a short fade). */
 export function setStep(k){
   const i = view.idx, cl = clicksOf(i), was = view.step; view.step = clamp(k, 0, cl.length);
+  if (view.step < was) view.cur.slides[i].items.forEach(function(it){ if (it.click && cl.indexOf(it.click) >= view.step) stopOne(it.id); });
   paintSteps(i);
   if (view.step > was && !REDUCED){
     const s = view.cur.slides[i], fresh = s.items.filter(function(it){ return it.click && cl.indexOf(it.click) >= was && cl.indexOf(it.click) < view.step; });
@@ -98,14 +121,25 @@ export function setStep(k){
   }
   if (view.pv) view.pv.step();
 }
-export function next(){ if (stepsLeft() > 0) setStep(view.step + 1); else goTo(view.idx + 1); }
-export function prev(){ if (view.step > 0) setStep(view.step - 1); else if (view.idx > 0) goTo(view.idx - 1, 99); }
+/* While the quiz is on the screen, Next and Back belong to it; a stop after a slide opens before the next slide. */
+/* On a black screen the first press only brings the slide back: nothing is shown or skipped unseen.
+   With presenter view the laptop still shows the slide, so there it goes on as usual. */
+function wakeBlack(){ if (!view.black || document.body.classList.contains('presenter')) return false; setBlack(false); return true; }
+export function next(){
+  if (wakeBlack()) return;
+  if (view.quiz && view.quiz.on()){ view.quiz.next(); return; }
+  if (stepsLeft() <= 0 && view.quiz && view.quiz.enter(view.idx)) return;
+  if (stepsLeft() > 0) setStep(view.step + 1); else goTo(view.idx + 1);
+}
+export function prev(){ if (wakeBlack()) return; if (view.quiz && view.quiz.on()) view.quiz.back(); else if (view.step > 0) setStep(view.step - 1); else if (view.idx > 0) goTo(view.idx - 1, 99); }
 /* One item's motion. early: ms taken off its delay (an item shown on a click starts at once). */
 function playOne(el, it, items, early){
   const gp = groupPivot(el, it, items), a = early ? Object.assign({}, it.anim, { delay: Math.max(0, (it.anim.delay || 0) - early) }) : it.anim;
   const h = playItem(el, a, gp.base || (it.rot ? 'rotate(' + it.rot + 'deg)' : ''), gp.loopAt);
-  motion.push(function(){ h.stop(); gp.back(); });
+  const f = function(){ h.stop(); gp.back(); }; f.item = it.id; motion.push(f);
 }
+/* Hidden again with Back: its motion stops, or the next click would play a second one over it. */
+function stopOne(id){ motion = motion.filter(function(f){ if (f.item !== id) return true; try { f(); } catch(e) {} return false; }); }
 function playSlideMotion(i){
   stopMotion();
   if (REDUCED || !view.user) return;
@@ -129,6 +163,7 @@ export function replaySlideMotion(){ if (view.mode === 'deck' && view.user) play
 export function goTo(i, step){
   if (!view.cur) return;
   view.opened = null;
+  if (view.quiz) view.quiz.moved();
   i = clamp(i, 0, view.cur.slides.length - 1);
   /* Next on the last slide, with nothing left to show: stay as it is. */
   if (i === view.idx && step === undefined && view.step && slideEls()[i] && slideEls()[i].classList.contains('is-active')) step = view.step;
@@ -201,7 +236,10 @@ export function openDeck(id, at, full, from){
   const key = user ? id + '@' + d.updatedAt : id;
   if (stage.dataset.deck !== key){ buildDeckDOM(d); stage.dataset.deck = key; }
   document.body.classList.toggle('user-deck', user);
+  /* A window that is not exactly 16:9 has bands beside the slide: they take the deck's own color. */
+  if (user) document.body.style.setProperty('--deck-room', d.theme.bg);
   $('b-hub').lastChild.textContent = view.from.indexOf('edit:') === 0 ? 'Editor' : 'Hub';
+  $('b-hub').title = view.from.indexOf('edit:') === 0 ? 'Back to the editor (Esc)' : 'Back to the hub (Esc)';
   hub.hidden = true; deck.hidden = false; document.body.classList.add('deck-mode');
   $('notes').classList.toggle('open', notesOpen); $('b-notes').setAttribute('aria-pressed', String(notesOpen));
   layout();
@@ -210,13 +248,16 @@ export function openDeck(id, at, full, from){
      background and not drawing yet) counts from the right slide; the slide itself shows on that frame. */
   const start = clamp(at || 0, 0, d.slides.length - 1), opened = view.opened = {};
   view.idx = start; view.step = 0;
+  if (view.quiz) view.quiz.opened();
   /* Skipped if a key already moved the deck (goTo clears view.opened), so it never undoes that press. */
   requestAnimationFrame(function(){ if (view.opened === opened) goTo(start); });
-  poke();
+  /* The slide alone: the toolbar and the pointer wait for the mouse to move (27 Dec 2026). */
+  clearTimeout(idleT); document.body.classList.add('idle');
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wake = w; }).catch(function(){}); } catch(e) {}
 }
 /* Leave the presentation: back to the editor if it was started there, otherwise to the hub. */
 function endPresentation(){
+  if (view.quiz) view.quiz.closed();
   if (view.pv) view.pv.leave();
   if (view.remote) view.remote();
   if (view.overviewClose) view.overviewClose();
@@ -224,6 +265,7 @@ function endPresentation(){
   clearTimeout(objT); hideObjects(); stopMotion(); cleanTrans();
   stage.querySelectorAll('.u-video video').forEach(function(v){ v.pause(); });
   stage.querySelectorAll('.u-obj.is-playing').forEach(function(n){ n.classList.remove('is-playing'); });
+  stage.querySelectorAll('.own3d').forEach(function(n){ n.remove(); });
   document.body.classList.remove('user-deck');
   view.user = false;
   deck.hidden = true; document.body.classList.remove('deck-mode', 'idle');
@@ -336,6 +378,8 @@ document.addEventListener('keydown', function(e){
   /* Enter and Space on a focused control belong to that control (keyboard users reach the
      toolbar with Tab). Mouse clicks blur the toolbar buttons, so Space still advances after a click. */
   if ((k === 'Enter' || k === ' ') && e.target.closest && e.target.closest('button,a,input,select,textarea,[contenteditable]')){ poke(); return; }
+  /* Keys and clickers show nothing; Tab does, so the toolbar can be reached from the keyboard. */
+  if (k === 'Tab') poke();
   if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter'){ e.preventDefault(); next(); }
   else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace'){ e.preventDefault(); prev(); }
   else if (k === 'Home'){ goTo(0); } else if (k === 'End'){ goTo(view.cur.slides.length - 1); }
@@ -345,8 +389,10 @@ document.addEventListener('keydown', function(e){
   else if (k === 'p' || k === 'P'){ setPause(!isPaused()); }
   else if (k === 'b' || k === 'B'){ setBlack(!view.black); }
   else if (k === 'v' || k === 'V'){ toggleVideos(); }
-  else if (k === 'Escape' && !document.fullscreenElement){ leaveDeck(); }
-  poke();
+  else if ((k === 'q' || k === 'Q') && view.quizToggle){ view.quizToggle(); }
+  else if ((k === 'm' || k === 'M') && view.quiz && view.quiz.on()){ view.quiz.mute(); }
+  else if (k === 'Escape' && !document.fullscreenElement){ e.preventDefault();   /* handled: the editor it returns to must not also close its panel */
+    if (view.quiz && view.quiz.on()) view.quiz.back(); else leaveDeck(); }
 });
 /* The side buttons of a mouse (16 Dec 2026): Forward is the right arrow, Back the left arrow, while
    presenting. Sent as keys, so the answers one by one, a rehearsal, the overview and the projector
@@ -358,7 +404,15 @@ document.addEventListener('keydown', function(e){
     if (type === 'mousedown') document.dispatchEvent(new KeyboardEvent('keydown', { key: e.button === 4 ? 'ArrowRight' : 'ArrowLeft', bubbles: true, cancelable: true }));
   }, true);
 });
-addEventListener('pointermove', function(e){ view.mx = e.clientX / W * 2 - 1; view.my = e.clientY / H * 2 - 1; if (view.mode === 'deck') poke(); }, { passive: true });
+/* The browser also reports a "move" when a slide changes under a still pointer: only a real one counts. */
+let px = null, py = null;
+addEventListener('pointermove', function(e){
+  view.mx = e.clientX / W * 2 - 1; view.my = e.clientY / H * 2 - 1;
+  const moved = px !== null && Math.abs(e.screenX - px) + Math.abs(e.screenY - py) > 3;
+  if (px === null || moved){ px = e.screenX; py = e.screenY; }
+  if (view.mode === 'deck' && moved) poke();
+}, { passive: true });
+addEventListener('pointerdown', function(e){ if (view.mode === 'deck' && e.pointerType === 'touch') poke(); }, { passive: true });
 addEventListener('resize', layout);
 addEventListener('hashchange', function(){
   const h = (location.hash || '').slice(1);

@@ -10,7 +10,7 @@ import { partsOf } from './parts.js';
 import { objectStill, objectStillAnchors, objectProject } from './engine.js';
 import { ownTagsHTML } from './tags.js';
 import { OBJECT_BY_ID, objectView } from './objects.js';
-import { assetURL } from './assets.js';
+import { assetURL, assetMeta } from './assets.js';
 import { codeHTML, LANG_NAME } from './code.js';
 import { chartSVG } from './chart.js';
 import { shapeNeedsSVG, shapeSVG } from './shapes.js';
@@ -70,8 +70,11 @@ function itemHTML(it, theme){
     return '<div class="u-item u-shape' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + r + ';background:var(--t-' + p.fill + ')"></div>';
   }
   if (it.type === 'image'){
-    const url = assetURL(p.asset);
-    if (url) return '<div class="u-item u-img' + (it.anim ? ' u-anim' : '') + (p.tags ? ' has-own' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><img src="' + url + '" alt="" draggable="false" style="object-fit:' + p.fit + ';opacity:' + (p.opacity / 100) + '">' + ownTagsHTML(p, it.w, it.h) + '</div>';
+    const url = assetURL(p.asset), m = assetMeta(p.asset);
+    /* Fit: the corners are rounded on the picture itself, not on the empty part of its box. */
+    let cut = '';
+    if (p.fit === 'contain' && p.radius && m && m.w && m.h){ const k = Math.min(it.w / m.w, it.h / m.h), dx = Math.max(0, (it.w - m.w * k) / 2), dy = Math.max(0, (it.h - m.h * k) / 2); cut = ';clip-path:inset(' + dy.toFixed(1) + 'px ' + dx.toFixed(1) + 'px round ' + p.radius + 'px)'; }
+    if (url) return '<div class="u-item u-img' + (it.anim ? ' u-anim' : '') + (p.tags ? ' has-own' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><img src="' + url + '" alt="" draggable="false" style="object-fit:' + p.fit + ';opacity:' + (p.opacity / 100) + cut + '">' + ownTagsHTML(p, it.w, it.h) + '</div>';
     return '<div class="u-item u-img u-img-missing' + (it.anim ? ' u-anim' : '') + '" data-item="' + it.id + '" style="' + box + 'border-radius:' + p.radius + 'px"><span>Image not found</span></div>';
   }
   if (it.type === 'code'){
@@ -107,6 +110,21 @@ function itemHTML(it, theme){
 }
 
 /* renderSlide(deck, slide, { editing }) -> HTML for a .us page (1920x1080, not scaled). */
+/* A theme's footer (title left, number right) is left out when an item lies on it: half of it showed. */
+function footCovered(s){
+  const w = 1920 - 125, c = s.content;
+  /* The layout's own text, when there is so much of it that it reaches down to the footer. */
+  if (s.layout === 'title-points'){
+    const lines = function(t, per){ return Math.max(1, Math.ceil(String(t || '').length / per)); };
+    const pts = c.points.filter(Boolean);
+    if (lines(c.title, 34) * 100 + pts.reduce(function(a, p){ return a + lines(p, 62) * 68 + 20; }, 0) > 800) return true;
+  }
+  return s.items.some(function(i){
+    if (i.type === 'connector') return false;
+    const h = i.type === 'text' ? Math.min(i.h, 40) : i.h;
+    return i.y < 1026 && i.y + h > 990 && ((i.x < 700 && i.x + i.w > 125) || (i.x < w && i.x + i.w > w - 140));
+  });
+}
 export function renderSlide(deck, s, opt){
   const editing = !!(opt && opt.editing), ph = PLACEHOLDER[deck.lang] || PLACEHOLDER.FR, c = s.content, F = (s.fmt && s.fmt[s.layout]) || {}, tfx = (s.titleFx ? ' u-tfx' : '') + (F.title && F.title.color ? ' u-fc' : '');
   const B = function(key){ const st = fmtStyle(F[key], key); return ' data-fb="' + key + '"' + (st ? ' style="' + st + '"' : ''); };
@@ -128,7 +146,7 @@ export function renderSlide(deck, s, opt){
   const L = themeLook(deck.theme), n = deck.slides.indexOf(s) + 1;
   const cls = L ? ' u-look' + (L.card ? ' u-card' : '') + (gradTitle(deck.theme, L) ? ' u-grad' : '') + (s.items.some(function(i){ return i.type === 'object3d' || i.x >= 1000; }) ? ' u-has3d' : '') : '';
   const under = L ? '<div class="u-wash"></div>' + (L.frame ? '<div class="u-frame"></div>' : '') +
-    (L.foot ? '<div class="u-foot"><span>' + esc(deck.title) + '</span><span>' + String(n).padStart(2, '0') + ' / ' + String(deck.slides.length).padStart(2, '0') + '</span></div>' : '') : '';
+    (L.foot && !footCovered(s) ? '<div class="u-foot"><span>' + esc(deck.title) + '</span><span>' + String(n).padStart(2, '0') + ' / ' + String(deck.slides.length).padStart(2, '0') + '</span></div>' : '') : '';
   return '<div class="us u-' + s.layout + (center ? ' u-center' : '') + cls + (editing ? ' u-editing' : '') + '" style="' + themeStyle(deck.theme) + '">' + under +
     '<div class="u-flow">' + h + '</div>' +
     /* Connectors are drawn first, under the boxes they join. */

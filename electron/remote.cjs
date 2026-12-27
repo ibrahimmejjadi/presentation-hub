@@ -159,4 +159,4 @@ function init(ipcMain, win){
   ipcMain.handle('remote-info', function(){ return info(); });
   ipcMain.on('remote-state', function(e, s){ setState(s); });
 }
-module.exports = { init: init, stop: stop };
+module.exports = { init: init, stop: stop, isLocal: isLocal, addresses: addresses };

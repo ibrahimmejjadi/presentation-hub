@@ -10,6 +10,7 @@ const { app, BrowserWindow, protocol, net, screen, shell, Menu, session, ipcMain
 const path = require('path'), fs = require('fs');
 const { pathToFileURL } = require('url');
 const remote = require('./remote.cjs');
+const quiz = require('./quiz-server.cjs');
 const updater = require('./updater.cjs');
 const { makePptx } = require('./pptx.cjs');
 
@@ -63,12 +64,13 @@ function createWindow(){
     titleBarOverlay: { color: '#080C15', symbolColor: '#C9D2E2', height: TITLE_H },
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, spellcheck: false }
   }));
-  if (st && st.maximized) win.maximize();
-  win.once('ready-to-show', function(){ win.show(); });
+  /* Always opens filling the screen (27 Dec 2026); the saved size is what Restore goes back to. */
+  const open = function(){ win.maximize(); win.show(); };
+  win.once('ready-to-show', open);
   /* Windows only draws a window that is shown, so a window started without the foreground (from a
      script, a shortcut that does not take focus) could wait for its first frame forever and stay
      invisible. If it is still hidden after 3 s, show it anyway. */
-  setTimeout(function(){ if (win && !win.isDestroyed() && !win.isVisible()) win.show(); }, 3000);
+  setTimeout(function(){ if (win && !win.isDestroyed() && !win.isVisible()) open(); }, 3000);
   ['resize', 'move', 'maximize', 'unmaximize'].forEach(function(e){ win.on(e, function(){ clearTimeout(win._st); win._st = setTimeout(function(){ saveState(win); }, 400); }); });
   win.on('close', function(){ saveState(win); });
   /* Websites open in the normal browser; the app itself never navigates away. */
@@ -99,7 +101,7 @@ function createWindow(){
 
 app.on('second-instance', function(){ if (win){ if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', function(){ app.quit(); });
-app.on('will-quit', function(){ remote.stop(); });
+app.on('will-quit', function(){ remote.stop(); quiz.stop(); });
 
 app.whenReady().then(function(){
   Menu.setApplicationMenu(null);
@@ -121,8 +123,9 @@ app.whenReady().then(function(){
   session.defaultSession.setPermissionRequestHandler(function(wc, perm, cb){ cb(ok.indexOf(perm) >= 0); });
   session.defaultSession.setPermissionCheckHandler(function(wc, perm){ return ok.indexOf(perm) >= 0; });
   /* The page tells us the color under the window buttons (hub, editor, presenting). */
-  guarded.on('titlebar-color', function(e, color){
-    if (win && typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) { try { win.setTitleBarOverlay({ color: color, symbolColor: '#C9D2E2', height: TITLE_H }); } catch (err) {} }
+  guarded.on('titlebar-color', function(e, color, symbol){
+    const hex = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+    if (win && typeof color === 'string' && hex.test(color)) { try { win.setTitleBarOverlay({ color: color, symbolColor: typeof symbol === 'string' && hex.test(symbol) ? symbol : '#C9D2E2', height: TITLE_H }); } catch (err) {} }
   });
   guarded.handle('export-deck', function(e, o){ return exportDeck(e, o); });
   /* USB kit (Phase 7): make a kit, and give the page the decks found next to the portable app. */
@@ -130,6 +133,8 @@ app.whenReady().then(function(){
   guarded.handle('kit-decks', kitDecks);
   /* Phone remote (remote.cjs): the server starts only when the page asks (the Phone button). */
   remote.init(guarded, function(){ return win; });
+  /* Phones in the live quiz (quiz-server.cjs): the server starts only while a quiz is presented. */
+  quiz.init(guarded, function(){ return win; });
   /* Updates (updater.cjs): asks GitHub only when the page asks. */
   updater.init(guarded, { app: app, net: net, shell: shell }, function(){ return win; });
   createWindow();

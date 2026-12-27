@@ -21,7 +21,7 @@ import { planOf } from './pace.js';
 export const AUDIENCE = (function(){ try { return new URLSearchParams(location.search).get('view') === 'audience'; } catch(e) { return false; } })();
 if (AUDIENCE) document.body.classList.add('audience');
 
-let aud = null, watchT = 0, clockT = 0, t0 = 0, warnUntil = 0, rehearsing = false;
+let quizNow = null, aud = null, watchT = 0, clockT = 0, t0 = 0, warnUntil = 0, rehearsing = false;
 const fmt = function(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const send = function(msg){ try { if (aud && !aud.closed) aud.postMessage(Object.assign({ ph: 1 }, msg), '*'); } catch(e) {} };
 const active = function(){ return document.body.classList.contains('presenter'); };
@@ -61,7 +61,9 @@ function paintSlide(){
   $('pv-notes-text').classList.toggle('empty', !note);
   $('pv-notes').scrollTop = 0;
   const box = $('pv-next'), w = Math.max(160, Math.round(box.clientWidth || 360)), next = d.slides[i + 1];
-  if (!next) box.innerHTML = '<div class="pv-end">End of the presentation</div>';
+  const stop = view.quiz && view.quiz.pending() ? view.quiz.range(i) : null;
+  if (stop) box.innerHTML = '<div class="pv-end">Quiz: question' + (stop.to - stop.from > 1 ? 's ' + (stop.from + 1) + ' to ' + stop.to : ' ' + stop.to) + '</div>';
+  else if (!next) box.innerHTML = '<div class="pv-end">End of the presentation</div>';
   else if (view.user) box.innerHTML = slideBox(d, next, w);
   /* Built-in decks carry their own slide HTML: shown as a still copy, scaled (no 3D). */
   else box.innerHTML = '<div class="pv-mini" style="transform:scale(' + (w / 1920) + ')"><article class="slide is-active">' + next.html + '</article></div>';
@@ -94,7 +96,7 @@ function start(rh){
   $('pv-tip').textContent = rehearsing ? 'Esc, or next on the last slide, ends the rehearsal' : 'Keys work in either window';
   makePlan(); t0 = performance.now();
   if (rehearsing) timing.begin(view.cur.slides.length, view.idx);
-  layout(); paintSlide();
+  layout(); paintSlide(); if (view.quiz) view.quiz.redraw();
   clearInterval(clockT); clockT = setInterval(tick, 500);
   clearInterval(watchT);
   if (!rehearsing) watchT = setInterval(function(){ if (!aud || aud.closed) stop(false); }, 1000);
@@ -128,6 +130,15 @@ view.pv = {
   black: function(){ if (active()){ paintBlack(); send(state()); } },
   replay: function(){ if (active()) send({ type: 'replay' }); },
   /* Pointer and pen (ink.js): what is drawn on the "Now" frame shows on the projector. */
+  /* The live quiz (quiz-live.js): the projector draws s; the right answer shows here, in place of the notes. */
+  quiz: function(s, info){
+    quizNow = s;
+    if (!active()) return;
+    send({ type: 'quiz', s: s });
+    if (!s){ paintSlide(); return; }
+    $('pv-notes-text').textContent = info || 'The quiz is on the projector. Next goes on, Back returns to the slide.'; $('pv-notes-text').classList.toggle('empty', !info);
+    $('pv-next').innerHTML = '<div class="pv-end">' + ({ lobby: 'Next: start', held: 'Next: continue', question: 'Next: show the answer', answer: 'Next: go on', ranking: 'Next: back to the slides' }[s.phase] || '') + '</div>';
+  },
   ink: function(data){ if (active()) send({ type: 'ink', data: data }); },
   video: function(on){ if (active()) send({ type: 'video', on: !!on }); },
   leave: function(){ closeReport(); if (active()) stop(true); }
@@ -146,23 +157,23 @@ if (!AUDIENCE){
     if (!rehearsing || !active()) return;
     const onControl = e.target.closest && e.target.closest('button,a,input,select,textarea,[contenteditable]');
     const next = e.key === 'ArrowRight' || e.key === 'PageDown' || ((e.key === ' ' || e.key === 'Enter') && !onControl);
-    if ((e.key === 'Escape' && !document.fullscreenElement) || (next && view.idx >= view.cur.slides.length - 1 && stepsLeft() <= 0)){
+    if ((e.key === 'Escape' && !document.fullscreenElement && !(view.quiz && view.quiz.on())) || (next && view.idx >= view.cur.slides.length - 1 && stepsLeft() <= 0 && !(view.quiz && (view.quiz.on() || view.quiz.pending())))){
       e.preventDefault(); e.stopImmediatePropagation(); finishRehearsal();
     }
   }, true);
   addEventListener('message', function(e){
     const m = e.data; if (!m || m.ph !== 1 || !aud || e.source !== aud) return;
-    if (m.type === 'ready') send(state());
+    if (m.type === 'ready'){ send(state()); if (quizNow) send({ type: 'quiz', s: quizNow }); }
     /* A key or click from the projector window: handled here as if pressed here. */
     else if (m.type === 'key') document.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, bubbles: true }));
   });
   addEventListener('beforeunload', function(){ if (active()) send({ type: 'end' }); });
   /* The next-slide preview is drawn at its box width: redraw it when the window changes size. */
-  addEventListener('resize', function(){ if (active()) paintSlide(); });
+  addEventListener('resize', function(){ if (active()){ paintSlide(); if (view.quiz) view.quiz.redraw(); } });
 }
 
 /* ---- The audience window ---- */
-const FORWARD = ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'Enter', 'Backspace', 'Home', 'End', 'p', 'P', 'r', 'R', 'b', 'B', 'l', 'L', 'd', 'D', 'c', 'C', 'v', 'V', 'g', 'G', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Escape'];
+const FORWARD = ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'Enter', 'Backspace', 'Home', 'End', 'p', 'P', 'r', 'R', 'b', 'B', 'l', 'L', 'd', 'D', 'c', 'C', 'v', 'V', 'g', 'G', 'q', 'Q', 'm', 'M', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Escape'];
 function toPresenter(key){ try { if (window.opener && !window.opener.closed) window.opener.postMessage({ ph: 1, type: 'key', key: key }, '*'); } catch(e) {} }
 export function afterBoot(){
   if (!AUDIENCE) return;
@@ -186,6 +197,7 @@ export function afterBoot(){
       if (!!m.black !== !!view.black) setBlack(!!m.black);
     }
     else if (m.type === 'replay'){ setPause(false); replay(); replaySlideMotion(); }
+    else if (m.type === 'quiz'){ if (view.quiz) view.quiz.remote(m.s); }
     else if (m.type === 'ink'){ if (view.inkRemote) view.inkRemote(m.data); }
     else if (m.type === 'video'){ setVideos(!!m.on); }
     else if (m.type === 'end'){ window.close(); }
