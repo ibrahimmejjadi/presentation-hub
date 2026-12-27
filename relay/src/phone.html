@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr" data-net="ws">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080C15">
+<title>Quiz</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#080C15;color:#E9EEF6;font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;gap:10px;color:#8E9AB1;font-size:14px;min-height:22px}
+.top b{color:#E9EEF6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h1{font-size:28px;margin:0 0 8px}h2{font-size:21px;line-height:1.3;margin:14px 0 16px;overflow-wrap:anywhere}
+p{margin:6px 0;color:#A6B0C3}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center}
+label{display:block;font-size:14px;color:#A6B0C3;margin:14px 0 6px;text-align:left}
+input{width:100%;font-family:inherit;font-size:20px;font-weight:600;color:#fff;background:#111A2A;border:2px solid #2A3652;border-radius:12px;padding:13px 14px}
+input:focus{outline:none;border-color:#88AAFF}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.go{width:100%;margin-top:20px;background:#88AAFF;color:#0A1222;border:0;border-radius:12px;padding:15px;font-weight:700;font-size:18px}
+.go:disabled{opacity:.5}
+.err{color:#DCE8FF;font-weight:600;min-height:24px}
+.ans{flex:1;display:grid;grid-auto-rows:1fr;gap:11px;margin-top:4px}
+.ans button{display:flex;align-items:center;gap:14px;text-align:left;border:3px solid transparent;border-radius:16px;color:#fff;font-weight:600;font-size:18px;padding:12px 14px;min-height:66px;overflow-wrap:anywhere}
+.ans b{flex:none;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center}
+.ans button:disabled{cursor:default}
+.ans.done button{opacity:.3}.ans.done button.on{opacity:1;border-color:#fff}
+.c0{background:#2F5BD3}.c1{background:#5A4BB8}.c2{background:#1B7080}.c3{background:#46587C}
+.bar{height:9px;border-radius:6px;background:#1C2740;overflow:hidden;margin-bottom:14px}.bar i{display:block;height:100%;background:#88AAFF;transform-origin:0 50%}
+.good{margin:16px auto 10px;width:100%;max-width:420px}.good div{display:flex;align-items:center;gap:14px;text-align:left;border-radius:16px;color:#fff;font-weight:600;font-size:18px;padding:12px 14px;margin-top:8px;overflow-wrap:anywhere}.good b{flex:none;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center}.good span{min-width:0}
+.num{margin:0;font-size:14px;font-weight:600}.num+h2{margin-top:4px}
+.big{width:96px;height:96px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;font-size:52px;font-weight:800;background:#1B7080}
+.big.no{background:#46587C}
+.hand{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.hand:empty{display:none}.hand p{grid-column:1/-1;margin:0;font-size:14px;text-align:center}
+.hand button{display:flex;align-items:center;gap:9px;background:#111A2A;color:#E9EEF6;border:2px solid #31426F;border-radius:13px;padding:9px 11px;font-weight:600;font-size:15px;text-align:left}.hand .on{background:#88AAFF;border-color:#88AAFF;color:#0A1222}.hand button:disabled:not(.on){opacity:.45}
+.ic{flex:none;width:24px;height:24px;display:block}.ic svg{display:block;width:100%;height:100%}.big.ic{width:96px;height:96px;border-radius:26px;background:#22366E;color:#CFDCFF;padding:21px}
+.level{font-weight:700;letter-spacing:.02em}.level.lv-common{color:#A6B0C3}.level.lv-rare{color:#88AAFF}.level.lv-epic{color:#B3A8F5}.level.lv-legendary{color:#DCE8FF}
+.big.ic.lv-common{background:#33415F}.big.ic.lv-rare{background:#2F5BD3;color:#fff}.big.ic.lv-epic{background:#5A4BB8;color:#fff}.big.ic.lv-legendary{background:#DCE8FF;color:#1B2A52;box-shadow:0 0 0 7px rgba(136,170,255,.35)}
+.hand .lv-rare{border-color:#2F5BD3}.hand .lv-epic{border-color:#6F60CF}.hand .lv-legendary{border-color:#DCE8FF}.hand button.on{border-color:#88AAFF}
+.used{display:flex;justify-content:center;align-items:center;gap:8px;color:#A9C0FF;font-weight:600}.tip{font-size:14px;margin-top:12px}.ans button.hid{opacity:.12}
+.score{font-size:40px;font-weight:800;color:#fff;margin-top:10px}
+/* A phone held sideways: the answers side by side, all on the screen. */
+@media (orientation:landscape) and (max-height:520px){main{max-width:900px;padding:10px 16px}h2{font-size:18px;margin:4px 0 8px}.bar{margin-bottom:8px}.ans{grid-template-columns:1fr 1fr;gap:8px}.ans button{min-height:54px;padding:7px 12px;font-size:16px}.hand{grid-template-columns:repeat(3,1fr);margin-top:8px}.big{width:64px;height:64px;font-size:36px;margin-bottom:8px}.big.ic{width:64px;height:64px;padding:14px;border-radius:18px}.score{font-size:30px;margin-top:4px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><b id="who"></b><span id="pts"></span></div>
+  <div id="view" style="flex:1;display:flex;flex-direction:column"></div>
+</main>
+<script>
+(function(){
+  'use strict';
+  var TX = {
+    fr: { join: 'Rejoindre le quiz', code: 'Code', name: 'Votre nom', go: 'Entrer', wait: 'Regardez l’écran', ready: 'Vous êtes dans le quiz. Ça commence bientôt.', read: 'Lisez la question…', sent: 'Réponse envoyée', others: 'En attente des autres…', ok: 'Correct', no: 'Faux', none: 'Pas de réponse', points: 'points', place: 'Vous êtes', of: 'sur', away: 'Le quiz fait une pause.', usep: 'Touchez-le avant de répondre à une question.', got: 'Cadeau d’un joueur : +', lost: 'Un joueur vous a pris ', shielded: 'Votre bouclier vous a protégé', team: 'Ensemble : +100', out: 'Vous avez été retiré du quiz.', end: 'Le quiz est fermé.', q: 'Question', good: 'La bonne réponse', over: 'Quiz terminé', thanks: 'Merci d’avoir joué !', goon: 'La suite arrive bientôt.', moved: 'Le quiz est ouvert dans un autre onglet.', here: 'Continuer ici', sending: 'Envoi de la réponse…', taken: 'Ce nom est déjà pris. Vous êtes ', cut: 'Connexion perdue. Nouvelle tentative…',
+      err: { code: 'Ce code n’est pas le bon.', name: 'Écrivez votre nom.', closed: 'Vous ne pouvez plus entrer.', full: 'Le quiz est plein.', wait: 'Trop d’essais. Attendez une minute.', 'closed-quiz': 'Le quiz n’est pas ouvert.', online: 'Pas de connexion. Vérifiez votre internet.', net: 'Impossible de joindre l’ordinateur. Même Wi-Fi ?' } },
+    en: { join: 'Join the quiz', code: 'Code', name: 'Your name', go: 'Join', wait: 'Look at the screen', ready: 'You are in. It starts soon.', read: 'Read the question…', sent: 'Answer sent', others: 'Waiting for the others…', ok: 'Correct', no: 'Wrong', none: 'No answer', points: 'points', place: 'You are', of: 'of', away: 'The quiz is paused.', usep: 'Tap it before you answer a question.', got: 'Gift from a player: +', lost: 'A player took from you ', shielded: 'Your shield protected you', team: 'Together: +100', out: 'You were removed from the quiz.', end: 'The quiz is closed.', q: 'Question', good: 'The right answer', over: 'The quiz is over', thanks: 'Thank you for playing!', goon: 'More is coming soon.', moved: 'The quiz is open in another tab.', here: 'Continue here', sending: 'Sending the answer…', taken: 'That name is taken. You are ', cut: 'Connection lost. Trying again…',
+      err: { code: 'That code is not right.', name: 'Write your name.', closed: 'You cannot come back in.', full: 'The quiz is full.', wait: 'Too many tries. Wait a minute.', 'closed-quiz': 'The quiz is not open.', online: 'No connection. Check your internet.', net: 'The computer cannot be reached. Same Wi-Fi?' } }
+  };
+  var lang = /^fr/i.test(navigator.language || 'fr') ? 'fr' : 'en';
+  var me = null, source = null, state = null, timer = 0, opensAt = 0, endsAt = 0, shown = '', sent = null, renamed = '', badCode = false;
+  /* The same page on both ways: served by the laptop (Wi-Fi), or by the online room (relay/, data-net="ws"). */
+  var NET = document.documentElement.getAttribute('data-net') === 'ws', sock = null, tries = 0;
+  /* The powers, from src/quiz-powers.js (node relay/build-page.mjs writes them here). */
+  var POWERS = /*POWERS*/[["double",true,"Double","Double","Vos points comptent deux fois.","Your points count twice.","\u003cpath d=\"M3.5 8l6 8M9.5 8l-6 8M14 10a3 3 0 0 1 6 0c0 2.5-6 3.5-6 6h6\"/>",2],["shield",true,"Bouclier","Shield","Une réponse fausse rapporte 300 points, et personne ne peut vous en prendre.","A wrong answer still earns 300 points, and nobody can take points from you.","\u003cpath d=\"M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z\"/>\u003cpath d=\"M9 12l2 2 4-4\"/>",6],["calm",true,"Temps calme","Calm","Une bonne réponse rapporte tous les points, même lentement.","A right answer earns the full points, however long you take.","\u003ccircle cx=\"12\" cy=\"13\" r=\"8\"/>\u003cpath d=\"M10 10v6M14 10v6M9 2h6\"/>",6],["rise",true,"Remontée","Comeback","Plus votre place est basse, plus le bonus est grand : jusqu’à +50 %.","The lower your place, the bigger the bonus: up to +50%.","\u003cpath d=\"M4 18l6-6 4 3 6-8M15 7h5v5\"/>",4],["gift",true,"Cadeau","Gift","Si vous avez juste : +200 pour vous et pour un autre joueur au hasard.","If you are right: +200 for you and for another player, by chance.","\u003cpath d=\"M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.5-4S12 7 12 7zM12 7c5 0 5-4 2.5-4S12 7 12 7z\"/>",6],["strike",false,"Éclair","Strike","Si vous avez juste, le joueur juste au-dessus de vous perd 150 points.","If you are right, the player just above you loses 150 points.","\u003cpath d=\"M13 2L5 14h6l-1 8 9-13h-6z\"/>",4],["half",false,"Moitié","Half","Cache la moitié des mauvaises réponses.","Hides half of the wrong answers.","\u003cpath d=\"M12 3a9 9 0 1 0 0 18zM12 3v18M12 3a9 9 0 0 1 9 9M21 12a9 9 0 0 1-9 9\"/>",2],["streak",false,"Série","Streak","Si vous avez juste : +100 par bonne réponse d’affilée, jusqu’à +500.","If you are right: +100 for each right answer in a row, up to +500.","\u003cpath d=\"M12 21c-4 0-6-2.5-6-6 0-4 4-5 4-11 4 2 8 6 8 11 0 3.5-2 6-6 6z\"/>",4],["bet",false,"Pari","Bet","Juste : vos points comptent trois fois. Faux : vous perdez 300 points.","Right: your points count three times. Wrong: you lose 300 points.","\u003crect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/>\u003cpath d=\"M8.5 8.5v.1M15.5 15.5v.1M12 12v.1M15.5 8.5v.1M8.5 15.5v.1\"/>",1],["tax",false,"Taxe","Tax","Si vous avez juste, vous prenez 100 points au premier.","If you are right, you take 100 points from the leader.","\u003ccircle cx=\"12\" cy=\"12\" r=\"8.5\"/>\u003cpath d=\"M14.5 9c-.6-1-4.5-1.5-4.5.8 0 2.2 4.6 1.7 4.6 4 0 2.2-4.2 2-5 .7M12 6.5v11\"/>",4],["team",false,"Ensemble","Together","Si au moins la moitié a juste, chaque bonne réponse gagne +100.","If at least half are right, every right answer gets +100.","\u003ccircle cx=\"8.5\" cy=\"9\" r=\"3\"/>\u003ccircle cx=\"16\" cy=\"9.5\" r=\"2.5\"/>\u003cpath d=\"M3 19c0-3.5 2.5-5 5.5-5s5.5 1.5 5.5 5M15.5 14c3 0 5 1.5 5 4.5\"/>",6]]/*END*/;
+  var LEVELS = { 6: ['common', 'Pouvoir commun', 'Common power'], 4: ['rare', 'Pouvoir rare', 'Rare power'], 2: ['epic', 'Pouvoir épique', 'Epic power'], 1: ['legendary', 'Pouvoir légendaire', 'Legendary power'] };
+  function power(id){ for (var i = 0; i < POWERS.length; i++) if (POWERS[i][0] === id) return { id: id, name: POWERS[i][lang === 'fr' ? 2 : 3], text: POWERS[i][lang === 'fr' ? 4 : 5], icon: POWERS[i][6], level: LEVELS[POWERS[i][7]] || LEVELS[6] }; return null; }
+  function icon(p, cls){ var e = el('i', cls || 'ic'); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p.icon + '</svg>'; return e; }
+  var view = document.getElementById('view'), LET = 'ABCD', armedNow = null;
+  function linkCode(){ return (/c=(\d{6})/.exec(location.hash) || [])[1] || ''; }
+  var L = function(){ return TX[lang]; };
+  function store(v){ try { if (v) localStorage.setItem('ph-quiz-me', JSON.stringify(v)); else localStorage.removeItem('ph-quiz-me'); } catch (e) {} }
+  function saved(){ try { return JSON.parse(localStorage.getItem('ph-quiz-me') || 'null'); } catch (e) { return null; } }
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function page(nodes){ view.textContent = ''; nodes.forEach(function(n){ if (n) view.appendChild(n); }); }
+  function middle(nodes){ var m = el('div', 'mid'); nodes.forEach(function(n){ if (n) m.appendChild(n); }); page([m]); }
+  function post(url, data){ return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, data: j }; }); }); }
+  function header(){ document.getElementById('who').textContent = me ? me.name : ''; document.getElementById('pts').textContent = me && state && state.score != null ? state.score + ' ' + L().points : ''; }
+
+  function form(error){
+    stop(); shown = 'form'; var was = saved() || {}, fromLink = linkCode();
+    var h = el('h1', null, L().join), l1 = el('label', null, L().code), c = el('input'), l2 = el('label', null, L().name), n = el('input'), b = el('button', 'go', L().go), err = el('p', 'err', error || '');
+    c.inputMode = 'numeric'; c.maxLength = 6; c.autocomplete = 'off'; c.value = badCode ? '' : fromLink || was.code || ''; badCode = false;
+    n.maxLength = 20; n.autocomplete = 'nickname'; n.value = was.name || '';
+    var f = el('form'); [l1, c, l2, n, b, err].forEach(function(x){ f.appendChild(x); });
+    f.addEventListener('submit', function(e){
+      e.preventDefault(); b.disabled = true; err.textContent = '';
+      enter({ code: c.value.trim(), name: n.value.trim() }, function(k){ b.disabled = false; err.textContent = why(k); });
+    });
+    middle([h, f]); header();
+    (c.value ? n : c).focus();
+  }
+  function why(k){ return k === 'net' && NET ? L().err.online : L().err[k] || L().err.net; }
+  function inside(data, r){
+    me = { id: r.id, k: r.k, name: r.name, code: data.code || (saved() || {}).code };
+    if (data.name && r.name !== data.name && / \d+$/.test(r.name) && !/ \d+$/.test(data.name)) renamed = r.name;
+    sent = null; store(me); shown = ''; middle([el('h1', null, L().wait), el('p', null, L().ready)]); header();
+  }
+  /* Online: one WebSocket carries everything. */
+  function enterOnline(data, fail){
+    if (!/^\d{6}$/.test(data.code || '')){ fail('code'); return; }
+    if (sock){ sock.onclose = null; sock.close(); }
+    var w, isIn = false, late;
+    try { w = sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play/' + data.code); } catch (e) { fail('net'); return; }
+    var no = function(k){ clearTimeout(late); w.onclose = null; w.close(); if (sock === w) sock = null; fail(k); };
+    late = setTimeout(function(){ no('net'); }, 9000);
+    w.onopen = function(){ w.send(JSON.stringify({ t: 'join', id: data.id, k: data.k, name: data.name })); };
+    w.onmessage = function(e){
+      if (e.data === 'pong') return;
+      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'no') no(m.error);
+      else if (m.t === 'in'){ clearTimeout(late); isIn = true; tries = 0; inside(data, m); }
+      else if (m.t === 's' && isIn) got(m.s);
+    };
+    w.onclose = function(e){
+      clearTimeout(late); if (sock === w) sock = null;
+      if (!isIn){ fail('net'); return; }
+      /* Opened in another tab: this one stays quiet. */
+      if (e.code === 4001 || e.code === 1000){ if (e.code === 4001) moved(); else { state = null; clearInterval(timer); } return; }
+      lost();
+    };
+  }
+  function moved(){ stop(); shown = 'moved'; var b = el('button', 'go', L().here); b.addEventListener('click', back); middle([el('h1', null, L().moved), b]); }
+  function lost(){ shown = ''; clearInterval(timer); middle([el('h1', null, '…'), el('p', null, L().cut)]); setTimeout(function(){ if (!sock) back(); }, Math.min(8000, 600 * Math.pow(2, tries++))); }
+  if (NET){
+    setInterval(function(){ if (sock && sock.readyState === 1) sock.send('ping'); }, 25000);
+    /* A phone that was locked comes back at once. */
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && !sock && me && shown !== 'form' && shown !== 'moved') back(); });
+  }
+  function enter(data, fail){
+    if (NET){ enterOnline(data, fail); return; }
+    post('/api/join', data).then(function(r){
+      if (!r.ok){ fail(r.data.error); return; }
+      inside(data, r.data); listen();
+    }, function(){ fail('net'); });
+  }
+  function stop(){ if (sock){ sock.onclose = null; sock.close(); sock = null; } if (source){ source.close(); source = null; } clearInterval(timer); state = null; }
+  function listen(){
+    if (source) source.close();
+    source = new EventSource('/api/events?id=' + encodeURIComponent(me.id) + '&k=' + encodeURIComponent(me.k));
+    source.onmessage = function(m){ var s; try { s = JSON.parse(m.data); } catch (e) { return; } got(s); };
+    source.onerror = function(){
+      shown = ''; middle([el('h1', null, '…'), el('p', null, L().cut)]);
+      /* The laptop no longer knows this phone (app restarted): join again. */
+      if (source && source.readyState === 2){ source = null; setTimeout(back, 2500); }
+    };
+  }
+  function back(){
+    var was = saved(); if (!was){ form(); return; }
+    enter({ id: was.id, k: was.k, code: linkCode() || was.code, name: was.name }, function(k){ if (k === 'net' || k === 'closed-quiz'){ setTimeout(back, 3000); middle([el('h1', null, '…'), el('p', null, why(k))]); } else { badCode = k === 'code'; form(linkCode() || k !== 'code' ? why(k) : ''); } });
+  }
+  function got(s){
+    if (s.phase === 'moved'){ moved(); return; }
+    state = s; if (s.lang) lang = s.lang === 'EN' ? 'en' : 'fr';
+    document.documentElement.lang = lang;
+    if (s.phase === 'rejoin'){ stop(); back(); return; }
+    if (s.phase === 'end'){ stop(); shown = ''; var again = el('button', 'go', L().go); again.addEventListener('click', back); middle([el('h1', null, L().end), again]); return; }
+    if (s.phase === 'out'){ stop(); shown = ''; middle([el('h1', null, L().out)]); return; }
+    if (s.wait != null){ opensAt = Date.now() + s.wait; endsAt = Date.now() + s.left; }
+    armedNow = null; if (sent && !mine(s)) sent = null;
+    header(); draw();
+  }
+  /* French: the sign never goes alone to a new line. */
+  function text(t){ return String(t).replace(/ ([?!:;»])/g, '\u00a0$1'); }
+  /* After a wrong answer, or none: the right one. It only arrives once the question is closed for everyone. */
+  function good(s){
+    if (!s.good || !s.good.length) return null;
+    var box = el('div', 'good'); box.appendChild(el('p', null, L().good));
+    s.good.forEach(function(t, k){ var r = el('div', 'c' + s.right[k]); r.appendChild(el('b', null, LET[s.right[k]])); r.appendChild(el('span', null, text(t))); box.appendChild(r); });
+    return box;
+  }
+  /* Is the tap I remember for this very question, still open to me? */
+  function mine(s){ return !!sent && s.phase === 'question' && sent.turn === s.turn && sent.q === s.q && (s.hide || []).indexOf(sent.a) < 0; }
+  function draw(){
+    var s = state; if (!s) return;
+    var key = JSON.stringify([s.phase, s.q, s.away, s.pick, s.last, s.place, s.hand, s.armed, armedNow, s.hide, s.fresh, s.over, s.begun, Date.now() < opensAt]);
+    if (key === shown) return;
+    shown = key; clearInterval(timer);
+    if (s.over){ middle([el('p', null, L().over), el('h1', null, L().place + ' ' + s.place + ' ' + L().of + ' ' + s.of), el('div', 'score', String(s.score)), el('p', null, L().points), el('p', null, L().thanks)]); return; }
+    if (s.away){ middle([el('h1', null, L().wait), el('p', null, L().away)]); return; }
+    if (s.phase === 'question'){
+      if (Date.now() < opensAt){ middle([el('p', null, L().q + ' ' + (s.q + 1) + ' / ' + s.n), el('h2', null, text(s.text)), el('p', null, L().read)]); view.appendChild(hand(s, false)); timer = setInterval(draw, 100); return; }
+      var pick = s.pick != null ? s.pick : mine(s) ? sent.a : null;
+      var bar = el('div', 'bar'), fill = el('i'); bar.appendChild(fill);
+      var box = el('div', 'ans' + (pick != null ? ' done' : ''));
+      s.answers.forEach(function(t, i){
+        var b = el('button', 'c' + i + (pick === i ? ' on' : '')); b.appendChild(el('b', null, LET[i])); b.appendChild(el('span', null, t)); b.disabled = pick != null || (s.hide || []).indexOf(i) >= 0;
+        if ((s.hide || []).indexOf(i) >= 0) b.className += ' hid';
+        b.addEventListener('click', function(){ answer(i); }); box.appendChild(b);
+      });
+      page([el('p', 'num', L().q + ' ' + (s.q + 1) + ' / ' + s.n), el('h2', null, text(s.text)), bar, box, hand(s, pick != null), pick == null ? null : el('p', null, s.pick != null ? L().sent + '. ' + L().others : L().sending)]);
+      var tick = function(){ fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (endsAt - Date.now()) / (s.time * 1000))) + ')'; };
+      tick(); timer = setInterval(tick, 100);
+      return;
+    }
+    var place = s.place ? el('p', null, L().place + ' ' + s.place + ' ' + L().of + ' ' + s.of) : null;
+    if (s.phase === 'answer' && s.last){
+      var ok = s.last.ok;
+      middle([el('div', 'big' + (ok ? '' : ' no'), ok ? '✓' : s.last.none ? '–' : '✕'), el('h1', null, ok ? L().ok : s.last.none ? L().none : L().no), s.last.pts ? el('div', 'score', (s.last.pts > 0 ? '+ ' : '− ') + Math.abs(s.last.pts)) : null, ok ? null : good(s)].concat(effects(s.last), [place]));
+      return;
+    }
+    if (s.phase === 'ranking'){ var np = s.fresh && power(s.fresh); middle(np ? [icon(np, 'ic big lv-' + np.level[0]), el('p', 'level lv-' + np.level[0], np.level[lang === 'fr' ? 1 : 2]), el('h1', null, np.name), el('p', null, np.text), el('p', 'tip', L().usep), place] : [el('h1', null, s.place ? L().place + ' ' + s.place + ' ' + L().of + ' ' + s.of : '…'), el('div', 'score', String(s.score)), el('p', null, L().points)]); return; }
+    middle([el('h1', null, L().wait), renamed && renamed === s.name ? el('p', null, L().taken + renamed + '.') : null, el('p', null, s.begun ? L().goon : L().ready)]);
+  }
+  /* The powers in the hand: tap to use one on this question, tap again to put it back. */
+  function hand(s, done){
+    var box = el('div', 'hand'); if (!s.hand || !s.hand.length) return box;
+    var on = armedNow != null ? armedNow : s.armed;
+    s.hand.forEach(function(id){
+      var p = power(id); if (!p) return;
+      var b = el('button', (on === id ? 'on ' : '') + 'lv-' + p.level[0]); b.type = 'button'; b.appendChild(icon(p)); b.appendChild(el('span', null, p.name)); b.title = p.text;
+      b.setAttribute('aria-pressed', String(on === id)); b.disabled = done || !!s.hide || (id === 'half' && s.answers.length < 3);
+      b.addEventListener('click', function(){ arm(on === id ? '' : id); }); box.appendChild(b);
+    });
+    var u = on && power(on); if (u) box.appendChild(el('p', null, u.text));
+    return box;
+  }
+  function arm(id){
+    armedNow = id; draw();
+    if (NET){ if (sock && sock.readyState === 1) sock.send(JSON.stringify({ t: 'p', p: id })); return; }
+    post('/api/power', { id: me.id, k: me.k, p: id }).catch(function(){ armedNow = null; draw(); });
+  }
+  /* What the powers did to me, without saying who. */
+  function effects(l){
+    var out = [], u = l.used && power(l.used);
+    if (u){ var r = el('p', 'used'); r.appendChild(icon(u)); r.appendChild(el('span', null, u.name)); out.push(r); }
+    if (l.got) out.push(el('p', null, L().got + l.got)); if (l.lost) out.push(el('p', null, L().lost + l.lost)); if (l.blocked) out.push(el('p', null, L().shielded)); if (l.team) out.push(el('p', null, L().team));
+    return out;
+  }
+  function answer(i){
+    var s = state; if (!s || s.phase !== 'question' || s.pick != null || mine(s)) return;
+    sent = { q: s.q, turn: s.turn, a: i }; shown = ''; draw(); deliver(sent);
+  }
+  /* Sent again until the game shows it has it (the teacher's connection may be down for a moment). The first one counts. */
+  function deliver(t){
+    var s = state; if (sent !== t || !s || !mine(s) || s.pick != null || Date.now() > endsAt + 1500) return;
+    setTimeout(function(){ deliver(t); }, 2000); if (s.away) return;
+    var i = t.a;
+    if (NET){ if (sock && sock.readyState === 1) sock.send(JSON.stringify({ t: 'a', a: i })); return; }
+    post('/api/answer', { id: me.id, k: me.k, a: i }).then(function(r){ if (!r.ok && sent === t){ sent = null; shown = ''; draw(); } }, function(){});
+  }
+  /* A code from another quiz: ask the name again instead of walking in. */
+  if (saved() && saved().id && !(linkCode() && saved().code !== linkCode())){ me = saved(); middle([el('h1', null, '…')]); back(); }
+  else form();
+})();
+</script>
+</body>
+</html>

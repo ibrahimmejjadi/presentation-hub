@@ -20,6 +20,9 @@
 }
 [hidden]{display:none!important}
 html,body{height:100%}
+/* The window's own scrollbar, dark like the app; inner lists keep theirs. */
+html{scrollbar-width:thin;scrollbar-color:var(--line-2) var(--bg)}
+body{scrollbar-color:auto}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body.deck-mode{overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -126,12 +129,16 @@ kbd{font-family:var(--f-mono);font-size:12px;color:var(--fg);background:var(--su
   padding:calc(14px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px));
   background:linear-gradient(180deg,rgba(8,12,21,.85),rgba(8,12,21,0));transition:opacity .4s ease}
 .bar-l,.bar-r{display:flex;align-items:center;gap:6px}
+/* The buttons keep their size; the deck's title gives way (it was pushing them under the window buttons). */
+.bar-l{flex:1 1 0;min-width:0;overflow:hidden}
+.bar-r{flex:none}
+.bar-l>.ib,.bar-l>.count{flex:none}
 .bar-title{font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ib{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;font-size:13px;color:var(--fg);border:1px solid transparent;transition:background .2s,border-color .2s}
+.ib{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;font-size:13px;color:var(--fg);border:1px solid transparent;white-space:nowrap;transition:background .2s,border-color .2s}
 .ib:hover{background:var(--surface);border-color:var(--line)}
 .ib[aria-pressed="true"]{border-color:var(--line-2);background:var(--surface)}
 .ib svg{width:16px;height:16px}
-.count{font-family:var(--f-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding:0 8px}
+.count{white-space:nowrap;font-family:var(--f-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding:0 8px}
 .count b{color:var(--fg);font-weight:500}
 .progress{position:fixed;left:0;right:0;bottom:0;height:3px;z-index:5;background:rgba(34,48,76,.6)}
 .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ice));transition:width .6s var(--ease)}
@@ -140,8 +147,9 @@ kbd{font-family:var(--f-mono);font-size:12px;color:var(--fg);background:var(--su
   font-size:15px;line-height:1.6;color:var(--fg);opacity:0;pointer-events:none;transition:opacity .3s, transform .3s var(--ease);max-height:40vh;overflow:auto}
 .notes.open{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .notes small{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
-body.idle .bar{opacity:0}
-body.idle #deck{cursor:none}
+body.idle .bar{opacity:0;pointer-events:none}
+body.idle .bar, body.idle .bar button{-webkit-app-region:no-drag!important;app-region:no-drag!important}
+body.idle #deck, body.idle #ink{cursor:none}
 
 /* Slides (stage pixels, 1920 x 1080) */
 .slide{position:absolute;inset:0;padding:120px 140px;display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transition:opacity .5s ease, visibility 0s .5s}
@@ -195,6 +203,10 @@ body.idle #deck{cursor:none}
 .mini b{font-size:24px;line-height:1.1;font-weight:700;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .mini i{width:40px;height:2px;margin-top:6px}
 .card-acts{display:flex;align-items:center;gap:2px;margin-top:6px}
+/* The buttons never break onto two lines; the small icons give up room first (a card with a quiz has six). */
+.card-acts .btn{flex:none;white-space:nowrap}
+.card-acts .icb{width:28px;flex:0 1 28px}
+.card-acts .btn+.btn{margin-left:4px}
 .card-acts .sp{flex:1}
 .soon{font-family:var(--f-mono);font-size:11px;color:var(--dim);letter-spacing:.04em}
 .icb{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--muted);transition:background .2s,color .2s}
@@ -239,8 +251,8 @@ button.card.add:hover{border-color:var(--accent)}
 
 /* ================= Your slides (deck format v1, drawn by slide-render.js) =================
    A 1920x1080 page. Colors and fonts come from the deck theme as --t-* variables. */
-.u-box{position:relative;overflow:hidden;border-radius:6px;flex:none}
-.us{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--t-bg);color:var(--t-fg);font-family:var(--t-fb)}
+.u-box{position:relative;overflow:hidden;overflow:clip;border-radius:6px;flex:none}
+.us{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;overflow:clip;background:var(--t-bg);color:var(--t-fg);font-family:var(--t-fb)}
 .us .u-flow{position:absolute;inset:0;padding:120px 140px;display:flex;flex-direction:column;justify-content:center;gap:28px}
 .us.u-center .u-flow{align-items:center;text-align:center}
 .us .u-eb{margin:0;font-family:var(--f-mono);font-size:26px;letter-spacing:.18em;text-transform:uppercase;color:var(--t-accent)}
@@ -323,6 +335,7 @@ button.card.add:hover{border-color:var(--accent)}
 /* Editable template text (B3): a soft outline on hover, the accent outline while typing.
    Sizes are in slide pixels (the slide is scaled down on the canvas). */
 .us.u-editing [data-f]{cursor:text;min-height:1.2em;border-radius:6px;outline:5px solid transparent;outline-offset:14px;transition:outline-color .15s}
+.us.u-editing .u-flow > *{flex-shrink:0}
 .us.u-editing [data-f]:hover{outline-color:color-mix(in srgb, var(--t-accent) 35%, transparent)}
 .us.u-editing [data-f].is-editing{outline-color:var(--t-accent);caret-color:var(--t-accent)}
 .us.u-editing [data-f].is-editing:focus{outline-style:solid}
@@ -390,7 +403,10 @@ body.ed-noselect{user-select:none;-webkit-user-select:none}
 .ed-notes label{display:block;font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
 .ed-notes textarea{box-sizing:border-box;width:100%;height:102px;resize:vertical;font:inherit;font-size:14px;line-height:1.5;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
 .ed-notes textarea:focus{outline:none;border-color:var(--accent)}
-.ed-strip{grid-column:3;grid-row:4;display:flex;align-items:center;gap:14px;padding:0 18px 0 30px;border-top:1px solid var(--line);background:var(--bg-2);overflow-x:auto;overflow-y:hidden}
+.ed-strip{grid-column:3;grid-row:4;display:flex;align-items:center;gap:14px;padding:0 18px 0 30px;border-top:1px solid var(--line);background:var(--bg-2);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+  /* The slide being edited never stops under Zoom and Notes. */
+  scroll-padding:0 285px 0 40px}
+#editor{scrollbar-color:var(--line-2) transparent}
 .ed-th{position:relative;flex:none;padding:3px;border-radius:9px;border:2px solid transparent;cursor:pointer;background:none}
 .ed-th[aria-current="true"]{border-color:var(--accent)}
 .ed-th .n{position:absolute;left:-18px;top:6px;font-family:var(--f-mono);font-size:11px;color:var(--dim)}
@@ -558,6 +574,8 @@ body.gal-light .backdrop{display:none}
 .ed-canvas.drop-on{outline:3px dashed var(--accent);outline-offset:-12px}
 .us .u-obj img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
 .us .u-obj.is-playing img{opacity:0}
+.us .u-obj .own3d{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;animation:own3d-in .3s ease backwards}
+@keyframes own3d-in{from{opacity:0}}
 .ed-objs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .ed-obj{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 6px 10px;border:1px solid var(--line-2);border-radius:10px;font-size:12px;color:var(--muted);background:var(--bg)}
 .ed-obj:hover{border-color:var(--accent);color:var(--fg)}
@@ -575,6 +593,7 @@ body.gal-light .backdrop{display:none}
    transparent everywhere else and never catches clicks. Text and items reveal like the
    built-in deck: a short rise and fade, one after another. */
 body.user-deck #gl{z-index:4}
+body.user-deck:not(.presenter):not(.quizzing) #deck{background:var(--deck-room,transparent)}
 .slide-user{padding:0}
 .slide-user .us .u-flow > *{opacity:0;transform:translateY(28px);filter:blur(8px);transition:opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease)}
 .slide-user .us .u-flow > *:nth-child(1){transition-delay:.18s}
@@ -596,6 +615,7 @@ body.user-deck #gl{z-index:4}
 #editor.mo-open .us.u-editing .u-item.u-anim::after{content:"";position:absolute;right:-12px;top:-12px;width:16px;height:16px;border-radius:50%;background:var(--t-accent);box-shadow:0 0 0 4px var(--t-bg);pointer-events:none}
 /* Shown on a click (deck.js): hidden until its turn; in the editor, its number in a corner. */
 #stage .u-item.u-wait{visibility:hidden}
+.us.u-editing .u-img[data-click]::before,.us.u-editing .u-video[data-click]::before{left:8px!important;top:8px!important}
 .us.u-editing .u-item[data-click]::before{content:attr(data-click);position:absolute;left:-18px;top:-18px;min-width:36px;height:36px;padding:0 8px;box-sizing:border-box;border-radius:18px;background:var(--t-accent);color:var(--t-bg);font:700 22px/36px "IBM Plex Sans",sans-serif;text-align:center;box-shadow:0 0 0 4px var(--t-bg);pointer-events:none;z-index:2}
 /* The Motion panel. */
 .ed-mh{margin:14px 0 7px;font-size:12px;font-weight:600;color:var(--fg)}
@@ -679,6 +699,8 @@ body.user-deck #gl{z-index:4}
 html.wco #tb{display:flex;align-items:center;gap:9px;position:fixed;z-index:60;left:env(titlebar-area-x, 0);top:env(titlebar-area-y, 0);
 width:env(titlebar-area-width, 100%);height:env(titlebar-area-height, 33px);padding-left:10px;box-sizing:border-box;
 font-family:var(--f-display);font-weight:800;font-size:13px;letter-spacing:-.01em;color:var(--fg);-webkit-app-region:drag;app-region:drag;user-select:none}
+/* A solid strip on the home page, or the cards scroll under the name and the window buttons (27 Dec 2026). */
+html.wco body:not(:has(#editor:not([hidden]))) #tb{background:var(--bg)}
 html.wco #tb .mark{width:20px;height:20px}
 html.wco #tb .mark svg{filter:none}
 html.wco body:has(#loader:not(.done)) #tb{display:none}
@@ -917,7 +939,7 @@ html.wco #ov{padding-top:calc(env(titlebar-area-height, 33px) + 18px)}
 .ov-th[aria-current="true"] .u-box,.ov-th[aria-current="true"] .ov-mini{box-shadow:0 0 0 2px var(--line-2)}
 .ov-th.sel,.ov-th:hover{border-color:var(--accent)}
 .ov-th:focus-visible{outline:none;border-color:var(--ice)}
-.ov-cap{font-size:13px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-cap{font-size:13px;color:var(--muted);width:0;min-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ov-cap b{font:500 12px var(--f-mono);color:var(--fg);margin-right:6px}
 #ov-num{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:37;font:500 15px var(--f-mono);color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:99px;padding:8px 16px}
 body.audience #b-ov{display:none}
@@ -1047,3 +1069,146 @@ body.pv-black .own-float{opacity:.35}
 .ed-own input{min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:inherit;font:inherit}
 .ed-own input.more{grid-column:2 / 4;font-size:13px}
 .ed-own button{border:1px solid var(--line-2);border-radius:8px;background:transparent;color:inherit;height:30px;cursor:pointer}
+
+/* ================= Live quiz (quiz-live.js, quiz-editor.js) =================
+   .qz is a 1920x1080 page over the slides, in the deck's theme. Four calm answer colors, always with
+   a letter, so nobody needs to tell the colors apart. */
+.qz{position:absolute;inset:0;z-index:20;background:radial-gradient(70% 80% at 88% 6%, color-mix(in srgb, var(--t-accent) 20%, var(--t-bg)), var(--t-bg) 70%);color:var(--t-fg);font-family:var(--t-fb);line-height:1.3}
+.qz-in{position:absolute;inset:0;padding:84px 110px 76px;display:flex;flex-direction:column}
+.qz h1{font:800 132px/1.05 var(--t-fd);margin:0;letter-spacing:-.02em}
+.qz h1.s{font-size:92px;margin-bottom:36px}
+.qz h2{font-family:var(--t-fd);font-weight:800;line-height:1.16;letter-spacing:-.015em;margin:0;flex:1;text-wrap:balance}
+.qz-eb{font-size:30px;color:var(--t-accent);margin:0 0 18px;font-weight:600}
+.qz-sub{font-size:42px;color:var(--t-muted);margin:26px 0 0}
+.qz-foot{margin-top:auto;display:flex;align-items:center;gap:20px;font-size:28px;color:var(--t-muted)}
+.qz-foot>span{flex:1}
+.qz-btn{font:600 26px var(--t-fb);color:var(--t-fg);background:var(--t-surface);border:2px solid color-mix(in srgb, var(--t-muted) 40%, transparent);border-radius:14px;padding:14px 26px;cursor:pointer}
+.qz-btn:hover{border-color:var(--t-accent)}
+.qz-names{display:flex;flex-wrap:wrap;gap:16px;margin-top:56px;align-content:flex-start}
+.qz-names button,.qz-names span{font:600 34px var(--t-fb);color:var(--t-fg);background:var(--t-surface);border:2px solid color-mix(in srgb, var(--t-accent) 45%, transparent);border-radius:99px;padding:10px 30px;animation:qz-pop .4s var(--ease) backwards}
+.qz-names button{cursor:pointer}.qz-names button:hover{text-decoration:line-through}.qz-names .gone{opacity:.45}
+.qz-names span{border-color:transparent;background:none;color:var(--t-muted)}
+.qz-top{display:flex;align-items:center;gap:40px;font-size:32px;color:var(--t-muted);font-weight:600;min-height:96px}
+.qz-top>span:nth-child(2){margin-left:auto}
+.qz-num{font:800 64px/96px var(--t-fd);width:112px;text-align:center;color:var(--t-fg);font-variant-numeric:tabular-nums;background:var(--t-surface);border-radius:24px}
+.qz-q{display:flex;gap:56px;align-items:center;flex:1;min-height:0;padding:16px 0 32px}
+.qz-pic{position:relative;flex:none;align-self:stretch;width:620px}
+.qz-pic img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:min(100%,430px);border-radius:20px;object-fit:contain}
+.qz-ans{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.qz-a{display:flex;align-items:center;gap:28px;min-height:148px;box-sizing:border-box;padding:20px 32px;border-radius:26px;color:#fff;font-weight:600;line-height:1.2;transition:opacity .35s}
+.qz-a b{flex:none;width:78px;height:78px;border-radius:20px;background:rgba(255,255,255,.2);display:grid;place-items:center;font:800 42px var(--t-fd)}
+.qz-a span{flex:1;overflow-wrap:anywhere}
+.qz-a i{flex:none;width:64px;height:64px}.qz-a i svg{width:100%;height:100%;display:block}
+.qz-a.no{opacity:.3}
+.qz .c0,.qe-a .c0{background:#2F5BD3}.qz .c1,.qe-a .c1{background:#5A4BB8}.qz .c2,.qe-a .c2{background:#1B7080}.qz .c3,.qe-a .c3{background:#46587C}
+.qz-bar{height:16px;border-radius:9px;background:color-mix(in srgb, var(--t-muted) 25%, transparent);margin-top:36px;overflow:hidden}
+.qz-bar i{display:block;height:100%;border-radius:9px;background:var(--t-accent);transform-origin:0 50%}
+.qz-soon{position:absolute;left:110px;right:110px;bottom:270px;text-align:center;font-size:42px;color:var(--t-muted);opacity:0;pointer-events:none}
+.qz.wait .qz-ans{visibility:hidden}.qz.wait .qz-soon{opacity:1}
+.qz-question:not(.wait):not(.still) .qz-a{animation:qz-pop .35s var(--ease) backwards}
+.qz-question:not(.still) .qz-a:nth-child(2){animation-delay:.06s}.qz-question:not(.still) .qz-a:nth-child(3){animation-delay:.12s}.qz-question:not(.still) .qz-a:nth-child(4){animation-delay:.18s}
+.qz-bars{display:flex;gap:44px;align-items:flex-start}
+.qz-bars .v{display:flex;flex-direction:column;justify-content:flex-end}
+.qz-bars.wide p{font-size:25px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.qz-bars.wide p svg{width:28px;height:28px}
+.qz-bars>div{flex:1;min-width:0;text-align:center}
+.qz-bars em{display:block;font:800 60px var(--t-fd);font-style:normal;margin-bottom:10px}
+.qz-bars i{display:block;border-radius:18px 18px 0 0;transform-origin:50% 100%;animation:qz-grow .6s var(--ease) backwards}
+.qz-bars p{margin:18px 0 0;font-size:31px;font-weight:600;min-height:84px;overflow-wrap:anywhere}
+.qz-bars p b{color:var(--t-accent)}.qz-bars p svg{width:36px;height:36px;vertical-align:-6px;margin-left:10px;color:var(--t-accent)}
+.qz-bars .no i{opacity:.45}.qz-bars .no em,.qz-bars .no p{color:var(--t-muted)}
+.qz-why{font-size:36px;margin:30px 0 0;padding:26px 34px;border-radius:22px;background:var(--t-surface);color:var(--t-fg)}
+.qz-rank{display:flex;flex-direction:column;gap:18px}
+.qz-rank>div{display:flex;align-items:center;gap:34px;padding:22px 38px;border-radius:22px;background:var(--t-surface);font-size:42px;font-weight:600;animation:qz-pop .45s var(--ease) backwards}
+.qz-rank b{width:56px;color:var(--t-accent);font:800 46px var(--t-fd)}.qz-rank span{flex:1}.qz-rank em{font-style:normal;font-variant-numeric:tabular-nums}
+.qz-rank .first{background:color-mix(in srgb, var(--t-accent) 26%, var(--t-surface))}
+.qz.still *{animation:none!important}
+@keyframes qz-pop{from{opacity:0;transform:translateY(18px)}}
+@keyframes qz-grow{from{transform:scaleY(0)}}
+@media (prefers-reduced-motion:reduce){.qz *{animation:none!important}}
+/* The 3D is drawn above the slides: hidden while the quiz is on. */
+body.quizzing #gl{visibility:hidden}
+body.quizzing .own-float{display:none}
+/* The strip's mark and the panel. */
+.ed-qs{flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 10px;border-radius:9px;border:1px dashed var(--accent);color:var(--fg);font-size:12px;margin-right:10px}
+.ed-qs b{font-size:10px;color:var(--accent)}.ed-qs:hover{background:var(--surface-2)}.ed-qs.empty{opacity:.5}
+.ed-qn{margin-top:12px!important}.ed-qn b{color:var(--fg)}
+.ed-qhow{display:flex;align-items:center;gap:10px;font-size:13px;margin:10px 0;color:var(--muted)}
+.ed-qhow input{width:74px;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg);color:var(--fg);font:inherit}
+.ed-qstops{display:flex;flex-direction:column;gap:6px}
+.ed-qstops button{display:flex;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;border:1px solid var(--line-2);font-size:12.5px;color:var(--fg)}
+.ed-qstops button:hover{border-color:var(--accent)}.ed-qstops b{font-weight:600}.ed-qstops span{color:var(--muted)}
+/* The question window. */
+/* Absolute, so it lies over its area and never moves the rail or the slides. */
+#qe{position:absolute;grid-area:2/1/-1/-1;inset:0;z-index:8;display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);background:var(--bg);min-height:0}
+.qe-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--bg-2)}
+.qe-list{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:4px}
+.qe-it{flex:none;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 11px;border-radius:9px;font-size:13px;color:var(--muted);border:1px solid transparent}
+.qe-it b{color:var(--dim);font:500 11px var(--f-mono);width:18px;flex:none}.qe-it span{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qe-it em{flex:none;font-style:normal;font-weight:700;color:var(--accent);width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;background:var(--surface-2)}
+.qe-it:hover{color:var(--fg);background:var(--surface)}.qe-it[aria-selected="true"]{background:var(--surface-2);color:var(--fg);border-color:var(--accent)}
+.qe-add{display:flex;flex-direction:column;gap:7px;padding:12px;border-top:1px solid var(--line)}.qe-add .btn{justify-content:center}
+.qe-main{overflow:auto;padding:18px 26px 32px;min-width:0}
+.qe-main header{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}.qe-main h3{font-size:20px;margin:0}.qe-main .grow{flex:1}
+.qe-main>p{color:var(--muted);font-size:14px;margin:0 0 12px}
+.qe-st{font-size:12.5px;color:var(--muted);border:1px solid var(--line-2);border-radius:99px;padding:3px 11px}.qe-st.ok{color:var(--accent);border-color:var(--accent)}
+.qe-mv{width:34px;height:34px;border-radius:9px;border:1px solid var(--line-2);color:var(--fg)}.qe-mv:disabled{opacity:.35}
+.qe-cols{display:grid;grid-template-columns:minmax(300px,1fr) minmax(280px,1fr);gap:30px}
+@media (max-width:1050px){.qe-cols{grid-template-columns:1fr}}
+.qe-l{display:block;font-size:13px;font-weight:600;color:var(--fg);margin:16px 0 7px}.qe-form>.qe-l:first-child,.qe-prev .qe-l{margin-top:0}
+.qe-l small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+#qe textarea,#qe input[type="text"]{box-sizing:border-box;width:100%;font:inherit;font-weight:400;font-size:15px;color:var(--fg);background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;margin-top:7px;resize:vertical}
+#qe textarea:focus,#qe input:focus{outline:none;border-color:var(--accent)}
+.qe-a{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:9px;align-items:center;margin-bottom:8px}.qe-a input{margin:0!important}
+.qe-a>b{height:38px;border-radius:9px;color:#fff;display:grid;place-items:center;font-size:15px}
+.qe-ok{width:32px;height:32px;border-radius:50%;border:2px solid var(--line-2);color:var(--accent-ink);font-weight:800;margin:auto}.qe-ok:hover{border-color:var(--accent)}.qe-ok[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.qe-hint{font-size:12.5px;color:var(--muted);margin:4px 0}
+.qe-row{display:flex;align-items:center;gap:10px;margin-top:4px}.qe-row label{cursor:pointer}.qe-img{height:52px;border-radius:8px}
+#qe-paste{height:min(52vh,440px);font-family:var(--f-mono)!important;font-size:13.5px!important;line-height:1.5}
+#qe-prev{position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--line-2)}
+.qe-notes{border:1px solid var(--line-2);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--muted)}.qe-notes p{margin:4px 0 0}.qe-notes b{color:var(--fg)}
+/* The quiz is another room than the slides: no slide bar, no slide count, no progress line. */
+/* Nothing of the slide under it, or its edge shows as a thin line. */
+body.quizzing:not(.presenter) #stage>*:not(#qz){visibility:hidden}
+body.quizzing:not(.presenter) #bar,body.quizzing:not(.presenter) .progress,body.quizzing .paused-badge,body.quizzing #notes{display:none}
+/* The same glow as the quiz itself, placed where it is on the stage, so it runs on to the window's edges. */
+body.quizzing:not(.presenter) #deck{background:radial-gradient(calc(1344px * var(--s,.5)) calc(864px * var(--s,.5)) at calc(50% + 729.6px * var(--s,.5)) calc(50% - 475.2px * var(--s,.5)), color-mix(in srgb, var(--qz-accent,#7AA2FF) 20%, var(--qz-room,#080C15)), var(--qz-room,#080C15) 70%)}
+.qz-tally{font-size:32px;color:var(--t-muted);text-align:center;margin:14px 0 0;font-weight:600}
+.qz-ctl{position:absolute;right:110px;bottom:14px;display:flex;gap:10px}
+.qz-ctl button{font:600 22px var(--t-fb);color:var(--t-muted);background:none;border:2px solid color-mix(in srgb, var(--t-muted) 35%, transparent);border-radius:12px;padding:7px 20px;cursor:pointer}
+.qz-ctl button:hover{color:var(--t-fg);border-color:var(--t-accent)}
+/* Phones join here: the QR code beside the names. */
+.qz.has-join h1,.qz.has-join .qz-sub,.qz.has-join .qz-names,.qz.has-join .qz-eb{margin-right:600px}
+.qz.has-join h1{font-size:110px}
+.qz-joinside{display:none}
+.qz-join{position:absolute;right:110px;top:84px;width:520px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;background:var(--t-surface);border-radius:28px;padding:30px 30px 26px}
+.qz-join b{font-size:30px}.qz-join p{margin:0;font-size:25px;line-height:1.25;color:var(--t-muted)}
+.qz-qr{width:330px;background:#fff;border-radius:18px;padding:20px}.qz-qr svg{display:block;width:100%;height:auto}
+.qz-url{font:600 34px var(--f-mono)}.qz-code{font:700 46px var(--f-mono);color:var(--t-accent);letter-spacing:.04em}
+.qz-url{max-width:100%;overflow-wrap:anywhere}
+.qz-join div:last-child:not(.qz-qr){display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.qz-join button{font:600 19px var(--t-fb);color:var(--t-muted);background:none;border:2px solid color-mix(in srgb, var(--t-muted) 35%, transparent);border-radius:10px;padding:5px 14px;cursor:pointer}
+.qz-nonet{position:absolute;right:110px;top:100px;font-size:26px;color:var(--t-muted);max-width:420px;text-align:right}
+.qz-snd{display:flex;align-items:center;gap:8px;margin-right:14px;color:var(--t-muted)}
+.qz-snd button{padding:5px 9px;display:grid;place-items:center}.qz-snd svg{width:30px;height:30px;display:block}
+.qz-snd input{width:150px;height:28px;accent-color:var(--t-accent);cursor:pointer}.qz-snd.off input{opacity:.4}
+#qe select{display:block;box-sizing:border-box;width:100%;margin-top:7px;font:inherit;font-weight:400;font-size:15px;color:var(--fg);background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px}
+.ed-chips+.ed-pth,.ed-qstops+.ed-pth{margin-top:16px}
+.ed-chips+p:not(.ed-pth){margin-top:9px}
+/* Powers mode. */
+.qz-mode{margin-top:auto;padding:26px 0 24px}.qz-mode+.qz-foot{margin-top:0}.qz.has-join .qz-mode{margin-right:600px}
+.qz-pick{display:inline-flex;border:2px solid color-mix(in srgb, var(--t-muted) 35%, transparent);border-radius:16px;overflow:hidden}
+.qz-pick button{font:600 28px var(--t-fb);color:var(--t-muted);padding:12px 30px;background:none;border:0;cursor:pointer}.qz-pick button[aria-pressed="true"]{background:var(--t-accent);color:var(--t-bg)}
+.qz-pws{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:20px;font-size:25px;font-weight:600}.qz-pws span{display:flex;align-items:center;gap:9px}.qz-pws svg{width:32px;height:32px;color:var(--t-accent)}
+.qz-mode p{font-size:24px;color:var(--t-muted);margin:12px 0 0}
+.qz-used{display:inline-flex;gap:20px;margin-left:30px;vertical-align:-8px}.qz-used span{display:flex;align-items:center;gap:7px}.qz-used svg{width:34px;height:34px;color:var(--t-accent)}
+.qz-rank i{width:42px;height:42px;color:var(--t-accent)}.qz-rank i svg{display:block;width:100%;height:100%}
+.ed-pws{display:flex;flex-direction:column;gap:6px}
+.ed-pws button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:9px;border:1px solid var(--line-2);color:var(--muted)}.ed-pws button:hover{border-color:var(--accent)}
+.ed-pws svg{flex:none;width:22px;height:22px}.ed-pws span{flex:1;min-width:0}.ed-pws b{display:block;font-size:13px}.ed-pws b i{font-weight:400;font-style:normal;color:var(--dim)}.ed-pws small{display:block;font-size:11.5px;line-height:1.35}.ed-pws em{font-style:normal;font-size:11.5px;font-weight:600}
+.ed-pws button[aria-pressed="true"]{color:var(--fg);border-color:var(--accent)}.ed-pws button[aria-pressed="true"] svg,.ed-pws button[aria-pressed="true"] em{color:var(--accent)}
+/* A full class: the names give up room first (the count is above them). */
+.qz-lobby .qz-in>*{flex-shrink:0}.qz-lobby .qz-in>.qz-names{flex:0 1 auto;min-height:70px;overflow-y:auto;scrollbar-width:thin}
+.qz-names.many{gap:10px;margin-top:34px}.qz-names.many button,.qz-names.many span{font-size:24px;padding:6px 20px}
+.ed-pws u{flex:none;text-decoration:none;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:99px;border:1px solid currentColor;color:var(--muted)}.ed-pws .lv-rare{color:#88AAFF}.ed-pws .lv-epic{color:#B3A8F5}.ed-pws .lv-legendary{color:#0A1222;background:#DCE8FF;border-color:#DCE8FF}
+.ed-pws button{flex-wrap:wrap}.ed-pws button span{flex:1 1 150px}.ed-pws button em{min-width:26px;text-align:right}

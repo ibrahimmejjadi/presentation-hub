@@ -8,7 +8,9 @@ import { cspPlugin } from './tools/csp-plugin.js';
    styles, Three.js and the three main fonts inlined. It works offline and by double-click. */
 export default defineConfig({
   plugins: [viteSingleFile(), cspPlugin()],
-  server: { port: 5180, strictPort: true, open: false },
+  server: { port: 5180, strictPort: true, open: false,
+    /* Only the app is watched: the big folders beside it slow the start, and one unreadable file there stops the server. */
+    watch: { ignored: ['**/test-lab/**', '**/GitHub/**', '**/backups/**', '**/release/**', '**/Presentation kit/**', '**/presentations/**', '**/docs/**', '**/dist/**'] } },
   preview: { port: 5181, strictPort: true },
   build: {
     outDir: 'dist',

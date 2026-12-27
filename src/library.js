@@ -31,6 +31,7 @@ export function deckCard(d){
     '<div class="mini-slide" data-open="' + d.id + '" title="Preview">' + slideBoxFit(d, d.slides[0]) + '</div>' +
     '<div class="card-body"><h4>' + esc(d.title) + '</h4><p>' + esc(meta) + '</p>' +
     '<div class="card-acts"><button class="btn btn-primary sm" data-present="' + d.id + '" title="Present full screen">Present</button><button class="btn btn-ghost sm" data-act="edit" data-id="' + d.id + '">Edit slides</button><span class="sp"></span>' +
+    (d.quiz ? '<button class="icb" data-quiz-play="' + d.id + '" title="Play the quiz alone" aria-label="Play the quiz alone"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.6-.9 1.2M8 11.2v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>' : '') +
     iconBtn('rename', d.id, 'Edit details') + iconBtn('dup', d.id, 'Duplicate') + iconBtn('export', d.id, 'Download file to your laptop') + iconBtn('share', d.id, 'Export as PDF or images') + iconBtn('delete', d.id, 'Delete') +
     '</div></div></article>';
 }

@@ -104,9 +104,13 @@ export function chartSVG(it){
   const n0 = rows.length, slot0 = (w - gw) / n0;
   const vlen = Math.max.apply(null, vals.map(function(v){ return fmtValue(v, p.unit).length; }));
   vf = fitSize(vlen * 1.08, vf, slot0 * (two && p.kind !== 'line' ? Math.min(.62, h * .5 / slot0) / 2 * .98 : .92));
-  const lmax = Math.max.apply(null, rows.map(function(r){ return String(r.l).length; }));
+  /* One label much longer than the others is cut (…): it must not hide or shrink all of them. */
+  const lens = rows.map(function(r){ return String(r.l).length; }), mid = lens.slice().sort(function(a, b){ return a - b; })[Math.floor((lens.length - 1) / 2)];
+  /* Many long labels are cut too, so that at least every second one is shown. */
+  const lmax = Math.min(Math.max(8, Math.floor(slot0 * 1.9 / (EM * 20))), Math.max.apply(null, lens.filter(function(k){ return k <= Math.max(8, mid * 2); })));
   /* Never smaller than 20 px (unreadable from a seat with many rows): crowded labels are shown one in every few instead. */
   const lfb = fitSize(lmax, lf, slot0 * .95, Math.min(lf, 20)), every = Math.max(1, Math.ceil(lmax * EM * lfb / (slot0 * .95)));
+  const room = Math.max(3, Math.floor(slot0 * every * .95 / (EM * lfb))), short = function(t){ t = String(t); return t.length > Math.max(room, lmax) ? t.slice(0, Math.max(room, lmax) - 1).trim() + '…' : t; };
   /* A legend line for two series, above the chart. */
   const leg = two ? lf * 1.6 : 0;
   if (two){
@@ -161,6 +165,6 @@ export function chartSVG(it){
       });
     });
   }
-  rows.forEach(function(r, i){ if (i % every === 0) s += T(x0 + slot * (i + .5), h - lf * .55, lfb, p.hl === i + 1 ? fg : mu, r.l, 'middle', p.hl === i + 1 ? 700 : 400); });
+  rows.forEach(function(r, i){ if (i % every === 0) s += T(x0 + slot * (i + .5), h - lf * .55, lfb, p.hl === i + 1 ? fg : mu, short(r.l), 'middle', p.hl === i + 1 ? 700 : 400); });
   return '<svg class="ch ch-' + p.kind + '" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + s + '</svg>';
 }

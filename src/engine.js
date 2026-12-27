@@ -34,14 +34,14 @@ export function layout(){
   const r = box ? box.getBoundingClientRect() : null;
   if (r && r.width > 2){
     const s = Math.min(r.width / 1920, r.height / 1080), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    stage.style.setProperty('--s', s); stage.style.setProperty('--cx', cx + 'px'); stage.style.setProperty('--cy', cy + 'px');
+    $('deck').style.setProperty('--s', s); stage.style.setProperty('--s', s); stage.style.setProperty('--cx', cx + 'px'); stage.style.setProperty('--cy', cy + 'px');
     stageRect = { l: cx - 960 * s, t: cy - 540 * s, w: 1920 * s, h: 1080 * s };
     if (renderer){ renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
     dirty = true;
     return;
   }
   const s = Math.min(W / 1920, H / 1080);
-  stage.style.setProperty('--s', s);
+  $('deck').style.setProperty('--s', s); stage.style.setProperty('--s', s);
   stageRect = { l: (W - 1920 * s) / 2, t: (H - 1080 * s) / 2, w: 1920 * s, h: 1080 * s };
   if (renderer){ renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   dirty = true;
@@ -222,7 +222,7 @@ export function showObjects(list){
   clearFloats();
   objs = list.map(function(o){
     const it = instance(o.key, o.kind, o.color, o.look, o.dark, o.parts || null); if (!it) return null;
-    it.getRect = o.getRect; it.plays = o.plays == null ? 3 : o.plays; it.speed = o.speed || 1; it.forever = !!o.forever; it.view = o.view || null; it.onAnchors = o.onAnchors || null; it.labels = o.labels || null; it.onFrame = o.onFrame || null;
+    it.getRect = o.getRect; it.plays = o.plays == null ? 3 : o.plays; it.speed = o.speed || 1; it.forever = !!o.forever; it.view = o.view || null; it.onAnchors = o.onAnchors || null; it.labels = o.labels || null; it.onFrame = o.onFrame || null; it.own = o.own || null;
     arm(it, now); return it;
   }).filter(Boolean);
   dirty = true;
@@ -235,9 +235,13 @@ export function hideObjects(){
 }
 export function replayObjects(){ const now = clockNow(); objs.forEach(function(it){ arm(it, now); }); dirty = true; }
 export function objectsMoving(){ const now = clockNow(); return objs.some(function(o){ return now < o.restAt; }); }
+/* Front and back (27 Dec 2026): the shared canvas lies above the whole slide, so an object with
+   something in front of it (o.own, a canvas inside its box: deck.js, coveredObjects) is drawn first,
+   copied there and wiped off the shared canvas. The others are drawn one over the other, in the
+   slide's order: only the depth is cleared between them, never what is already drawn. */
 function drawObjects(now){
-  renderer.setScissorTest(true);
-  objs.forEach(function(it){
+  renderer.setScissorTest(true); renderer.autoClear = false;
+  objs.filter(function(it){ return it.own; }).concat(objs.filter(function(it){ return !it.own; })).forEach(function(it){
     const r = it.getRect && it.getRect();
     if (!r || r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return;
     const lt = (now - it.t0) / 1000 * it.speed * SPEED, a = r.width / r.height;
@@ -250,12 +254,20 @@ function drawObjects(now){
     renderer.setScissor(r.left, y, r.width, r.height); renderer.setViewport(r.left, y, r.width, r.height);
     objCam.aspect = a; objCam.updateProjectionMatrix();
     renderer.toneMappingExposure = it.b.exposure || EXPOSURE;
+    renderer.clear(!!it.own, true, true);
     renderer.render(it.b.scene, objCam);
+    if (it.own) copyOwn(it.own, r);
     if (it.onAnchors && it.b.anchors) it.onAnchors(anchorPoints(it.b));
     if (it.onFrame) it.onFrame(function(tag){ return tag.m ? projectTag(it.b, tag) : null; });
   });
-  renderer.toneMappingExposure = EXPOSURE;
+  renderer.toneMappingExposure = EXPOSURE; renderer.autoClear = true;
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+}
+function copyOwn(c, r){
+  const k = canvas.width / W, w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k)), x = c.getContext('2d');
+  if (c.width !== w || c.height !== h){ c.width = w; c.height = h; } else x.clearRect(0, 0, w, h);
+  x.drawImage(canvas, r.left * k, r.top * k, r.width * k, r.height * k, 0, 0, w, h);
+  renderer.clear();
 }
 /* A still picture of an object at its rest pose (PNG data URL), for the editor canvas and the
    slide strip. Cached per kind, color, size and view settings. */

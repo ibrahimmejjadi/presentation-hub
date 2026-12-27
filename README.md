@@ -40,9 +40,10 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 ## What it does
 
 - **53 live 3D objects** (heart, engine, solar eclipse, black hole, water cycle, rocket, DNA, volcano, globe, network, padlock, gears, scales, heart, molecule...) with your own labels, colors, speed and angle
+- **A live quiz with phones**: write questions, put a quiz stop after any slide, and the audience answers on their phones by scanning a code. No app or account for them. Over the internet, or on the same Wi-Fi with no internet (Windows app). With a timer, points, a ranking, ten music tracks, and a Powers mode to make it a game
 - **Your own labels** on any 3D object, icon or picture: name a part, drag the dot and the words where you want, six looks and your own saved styles
 - **Any of the 348 icons in 3D**: pick an icon, make it a solid object that moves
-- **Updates itself** (Windows, Setup version): click *Check for updates* at the bottom of the home page. The portable version opens the download page instead
+- **Updates itself** (Windows): click *Check for updates* at the bottom of the home page, then *Update now*. The Setup and the portable version both do it, and your decks stay
 - **A slide editor**: text, shapes, 348 icons, charts, code blocks, images, videos, and arrows that stay attached to their boxes
 - **27 themes**, dark and light, that restyle the slides and the 3D together
 - **Motion**: entrances, loops, text effects, slide transitions, and answers that appear one click at a time
@@ -56,11 +57,13 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 |---|---|---|
 | How | Download **Presentation Hub Portable** (nothing to install) or **Setup** from [Releases](https://github.com/ibrahimmejjadi/presentation-hub/releases/latest) | [Open the page](https://ibrahimmejjadi.github.io/presentation-hub/) in Chrome or Edge on a computer |
 | Works offline | Yes | Once the page is loaded |
+| Live quiz: phones over the internet | Yes | Yes |
+| Live quiz: phones on the same Wi-Fi, without internet | Yes | No |
 | PowerPoint and image export, phone remote, USB kit | Yes | No |
 
 Windows may say *"Windows protected your PC"*, because the app is not signed (a certificate costs money). Click **More info**, then **Run anyway**, only if you downloaded it from this page.
 
-**Your decks stay on your computer.** Nothing is sent anywhere. Click **Back up all** often: clearing the browser's data also deletes the decks of the web version. The app and the web version do not share their decks; move them with **Back up all**, then **Import file**.
+**Your decks stay on your computer.** There is one exception, and only if you use it: when you open a live quiz, the app connects to a small quiz room on the internet (hosted on Cloudflare) so that phones can join. During the quiz, the questions, the players' nicknames and their answers pass through that room. It does not store them, and it is deleted when the quiz is over. Without a quiz, your slides are never sent anywhere. Click **Back up all** often: clearing the browser's data also deletes the decks of the web version. The app and the web version do not share their decks; move them with **Back up all**, then **Import file**.
 
 ## Keys while presenting
 
@@ -74,6 +77,8 @@ Windows may say *"Windows protected your PC"*, because the app is not signed (a 
 | B | Black screen |
 | L / D / C | Pointer / draw / clear the drawing |
 | P / R | Pause / replay the 3D |
+| Q | Open the live quiz, or go back to the slide |
+| M | Quiz music on or off |
 | Esc | Leave |
 
 ## Run it from the code
@@ -86,6 +91,8 @@ npm run dev             the app at http://localhost:5180/
 npm run build           one offline file: dist/presentation-hub.html
 npm run desktop:build   the Windows app, in release/
 ```
+
+The online quiz room is in [`relay/`](relay). To use your own, publish it on a free Cloudflare account and put its address in `.env.production`.
 
 **Languages:** JavaScript (the whole app, about 85% of the code), CSS (the design), HTML (the page) and a little Python (a tool that prepared the icons, and the helper in the AI guide). The app itself does not use Python.
 

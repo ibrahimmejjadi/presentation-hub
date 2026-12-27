@@ -20,6 +20,7 @@ import { loadAssets } from './assets.js';
 import { initLogo } from './logo.js';
 import './overview.js';
 import './ink.js';
+import { playAlone } from './quiz-live.js';
 import { afterBoot, AUDIENCE } from './presenter.js';
 import { afterBootExport, EXPORTING } from './export.js';
 import { renderLibrary, handleAct } from './library.js';
@@ -27,10 +28,12 @@ import { startLoaderCube, waitForEnter, LC } from './loader-cube.js';
 import './editor.js';
 import './remote.js';
 import { startUpdates } from './update.js';
+import { view } from './view.js';
 
 /* One click handler for the whole page: library actions, Present, and Preview/open. */
 document.addEventListener('click', function(e){
   const a = e.target.closest('[data-act]'); if (a){ handleAct(a); return; }
+  const z = e.target.closest('[data-quiz-play]'); if (z){ playAlone(z.dataset.quizPlay); return; }
   const p = e.target.closest('[data-present]'); if (p){ openDeck(p.dataset.present, 0, true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openDeck(o.dataset.open, 0, false); return; }
 });
@@ -91,11 +94,23 @@ if (!AUDIENCE && !EXPORTING) startUpdates();
 if (window.desktop && window.desktop.setTitleBarColor && !AUDIENCE && !EXPORTING){
   const hex = function(c){ const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return m ? '#' + [m[1], m[2], m[3]].map(function(v){ return (+v).toString(16).padStart(2, '0'); }).join('') : '#080C15'; };
   let last = '';
+  /* Presenting: no strip at all, the slide shows through. The three signs are white on the dark toolbar,
+     take the slide's ink on the quiz, and go away with the toolbar until the mouse moves. */
+  const signs = function(){
+    const b = document.body.classList;
+    if (b.contains('idle')) return '#00000000';
+    const bg = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec((view.cur && view.cur.theme && view.cur.theme.bg) || '');
+    const light = bg && (parseInt(bg[1], 16) * 299 + parseInt(bg[2], 16) * 587 + parseInt(bg[3], 16) * 114) / 1000 > 150;
+    return b.contains('quizzing') && light ? '#101828' : '#C9D2E2';
+  };
   const syncColor = function(){
+    const shown = !$('deck').hidden && !document.body.classList.contains('presenter');
     const top = !$('editor').hidden && document.querySelector('#editor .ed-top');
-    const c = top ? hex(getComputedStyle(top).backgroundColor) : '#080C15';
-    if (c !== last){ last = c; window.desktop.setTitleBarColor(c); }
+    const c = shown ? '#00000000' : top ? hex(getComputedStyle(top).backgroundColor) : '#080C15';
+    const s = shown ? signs() : '#C9D2E2';
+    if (c + s !== last){ last = c + s; window.desktop.setTitleBarColor(c, s); }
   };
   ['editor', 'deck', 'hub'].forEach(function(id){ new MutationObserver(syncColor).observe($(id), { attributes: true, attributeFilter: ['hidden'] }); });
+  new MutationObserver(syncColor).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   syncColor();
 }

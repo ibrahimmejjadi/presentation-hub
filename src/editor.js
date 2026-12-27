@@ -23,7 +23,9 @@ import { themeIssues } from './color.js';
 import { LANGS } from './code.js';
 import { CHART_KINDS } from './chart.js';
 import { SHAPE_KINDS } from './shapes.js';
-import { syncConnectors } from './connector.js';
+import { syncConnectors, connectorHTML } from './connector.js';
+import { quizPanel, quizPanelClick, quizStopCount, quizChips, refreshQuestions, closeQuestions } from './quiz-editor.js';
+import { playAlone } from './quiz-live.js';
 
 /* ---------- theme panel data (B4) ----------
    A calm palette per color role, one click away; Custom opens the system color picker for any
@@ -47,6 +49,7 @@ const ICON = {
   dup: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.2A1.8 1.8 0 0 0 9 2.5H4.3A1.8 1.8 0 0 0 2.5 4.3V9a1.8 1.8 0 0 0 .7 1.5" stroke="currentColor" stroke-width="1.4"/>',
   image: '<rect x="2.5" y="4" width="15" height="12" rx="2" stroke="currentColor" stroke-width="1.4"/><circle cx="7.3" cy="8.4" r="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M3 14.6l4.4-4 3.4 3 2.6-2.1 4.1 3.4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
   motion: '<circle cx="12.5" cy="10" r="4" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 6.5h4.5M1.5 10h5M2.5 13.5h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  quiz: '<rect x="2.5" y="3.5" width="15" height="13" rx="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M7.9 8.2a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.7-.9 1.3M10 13.4v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
   del: '<path d="M3 4.5h10M6.3 4.5V3h3.4v1.5M4.6 4.5l.6 8.5h5.6l.6-8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 const svg = function(p, vb){ return '<svg viewBox="0 0 ' + (vb || 20) + ' ' + (vb || 20) + '" fill="none" aria-hidden="true">' + p + '</svg>'; };
@@ -57,7 +60,7 @@ const ed = { id: null, deck: null, at: 0, past: [], future: [], fly: null, notes
 /* ---------- open / close ---------- */
 function build(){
   if (ed.built) return; ed.built = true;
-  const rail = [['layouts', 'Layouts'], ['text', 'Text'], ['shapes', 'Shapes'], ['image', 'Images'], ['obj', '3D'], ['motion', 'Motion'], ['theme', 'Theme']];
+  const rail = [['layouts', 'Layouts'], ['text', 'Text'], ['shapes', 'Shapes'], ['image', 'Images'], ['obj', '3D'], ['motion', 'Motion'], ['quiz', 'Quiz'], ['theme', 'Theme']];
   motionCSS();
   $('editor').innerHTML =
     '<header class="ed-top">' +
@@ -97,6 +100,7 @@ function build(){
     if (t.matches('input[type="color"][data-role]')){ lastMerge = null; draw(); }
     else if (t.matches('select[data-font]')){ const key = t.dataset.font, v = t.value; change(function(d){ d.theme[key] = v; }); }
     else if (t.matches('#ed-tools input[data-ipn]')) itemAction(t.dataset.ipn === 'hl' ? 'hl-set' : 'size-set', t.value);
+    else if (t.matches('input[data-qpn]')) quizStopCount(t.value, quizApi);
     else if (t.matches('input[data-mon]')) setMotionNumber(t.dataset.mon, t.value);
     else if (t.matches('input[data-ov]')) objViewDone();
     else if (t.matches('input[data-mtr]')) motionTuneDone(t.dataset.mtr);
@@ -117,6 +121,8 @@ function build(){
   bindDrag();
   bindItems();
   $('ed-canvas').addEventListener('wheel', onCanvasWheel, { passive: false });
+  /* A plain mouse wheel moves the strip of slides sideways. */
+  $('ed-strip').addEventListener('wheel', function(e){ if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; e.preventDefault(); $('ed-strip').scrollLeft += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY; }, { passive: false });
   ed.ro = new ResizeObserver(function(){ drawCanvas(); });
   ed.ro.observe($('ed-canvas'));
 }
@@ -125,7 +131,9 @@ export function openEditor(id){
   build();
   /* Keep the working copy (and its undo history) when coming back to the same deck, unless the
      deck was changed elsewhere since (renamed in the library, or newer from the folder). */
-  if (ed.id !== id || d.updatedAt > ed.deck.updatedAt){ ed.id = id; ed.deck = clone(d); ed.at = 0; ed.past = []; ed.future = []; }
+  if (ed.id !== id || d.updatedAt > ed.deck.updatedAt){ ed.id = id; ed.deck = clone(d); ed.at = 0; ed.past = []; ed.future = [];
+    /* After a reload of the page: the same slide. */
+    try { const w = JSON.parse(sessionStorage.getItem('ph-edit-at') || 'null'); if (w && w.id === id) ed.at = clamp(w.at | 0, 0, ed.deck.slides.length - 1); } catch(e) {} }
   view.mode = 'editor'; view.editId = id;
   $('hub').hidden = true; $('deck').hidden = true; $('editor').hidden = false;
   document.body.classList.add('editor-mode'); document.body.classList.remove('deck-mode', 'idle');
@@ -135,6 +143,7 @@ export function openEditor(id){
 }
 export function closeEditor(){
   if (view.mode !== 'editor') return;
+  closeQuestions();
   stopPreview();
   flush();
   $('editor').hidden = true; $('hub').hidden = false; document.body.classList.remove('editor-mode');
@@ -177,6 +186,12 @@ function flush(){
   ed.deck.updatedAt = d.updatedAt;
   const el = $('ed-saved'); if (el){ el.dataset.s = 'saved'; el.textContent = Store.dir ? 'Saved to folder' : 'Saved'; }
 }
+
+/* ---------- live quiz (quiz-editor.js) ---------- */
+const quizApi = { deck: function(){ return ed.deck; }, at: function(){ return ed.at; }, change: change, redraw: function(){ lastMerge = null; draw(); }, go: go,
+  undo: function(){ undo(); refreshQuestions(); }, redo: function(){ redo(); refreshQuestions(); }, toast: function(t){ ui.toast(t); },
+  pickImage: function(file){ return /^image\//.test(file.type) ? addAsset(file).then(function(a){ return a.id; }) : Promise.reject(new Error('That file is not an image')); },
+  play: function(){ const id = ed.id; stopPreview(); flush(); closeEditor(); playAlone(id, 'edit:' + id); } };
 
 /* ---------- drawing ---------- */
 function draw(){
@@ -253,18 +268,19 @@ function onCanvasWheel(e){
   if (!wheelRaf) wheelRaf = requestAnimationFrame(function(){ wheelRaf = 0; const k = wheelK; wheelK = null; setZoom(k, wheelA); });
 }
 function drawStrip(){
-  const d = ed.deck;
+  const d = ed.deck, chips = quizChips(d);
   $('ed-strip').innerHTML = d.slides.map(function(s, i){
     return '<div class="ed-th" role="button" tabindex="0" draggable="true" data-go="' + i + '" aria-current="' + (i === ed.at) + '" aria-label="Slide ' + (i + 1) + '">' +
       '<span class="n">' + (i + 1) + '</span>' + slideBox(d, s, 160) +
       '<span class="acts"><span data-sa="dup" title="Duplicate slide">' + svg(ICON.dup, 16) + '</span>' +
-      (d.slides.length > 1 ? '<span data-sa="del" title="Delete slide">' + svg(ICON.del, 16) + '</span>' : '') + '</span></div>';
+      (d.slides.length > 1 ? '<span data-sa="del" title="Delete slide">' + svg(ICON.del, 16) + '</span>' : '') + '</span></div>' + chips[i];
   }).join('') +
     '<button class="ed-add" data-ed="add" title="Add a slide after this one" aria-label="Add slide">+</button><span class="grow"></span>' +
     '<span class="ed-tail"><span class="ed-zoom" role="group" aria-label="Zoom"><button data-ed="zoom-out" title="Zoom out (Ctrl + minus)" aria-label="Zoom out">−</button>' +
     '<button data-ed="zoom-fit" id="ed-zoom-v" title="Fit the slide (Ctrl + 0)" aria-pressed="true">Fit</button>' +
     '<button data-ed="zoom-in" title="Zoom in (Ctrl + plus, or Ctrl + wheel)" aria-label="Zoom in">+</button></span>' +
     '<button class="btn btn-ghost sm" id="ed-notes-btn" data-ed="notes" aria-pressed="false">Notes</button></span>';
+  try { sessionStorage.setItem('ph-edit-at', JSON.stringify({ id: ed.id, at: ed.at })); } catch(e) {}
   const cur = $('ed-strip').querySelector('[aria-current="true"]');
   if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -308,6 +324,8 @@ function drawFlyPanel(inn){
         (used.length ? '<h4 style="margin-top:22px">In this deck</h4><div class="ed-imgs">' + used.map(function(id){ return '<button data-img-add="' + id + '" title="Add it again"><img src="' + assetURL(id) + '" alt="" draggable="false"></button>'; }).join('') + '</div>' : '') +
         '<h4 style="margin-top:22px">Good to know</h4><p>Big photos are made smaller automatically (longest side 2400 px). GIFs stay animated.</p>' +
         '<p>Free photos: Unsplash and Pexels. GIFs: GIPHY. Check each site\'s license, and keep the source if you show it in class.</p>';
+    } else if (ed.fly === 'quiz'){
+      inn.innerHTML = quizPanel(quizApi);
     } else if (ed.fly === 'labels'){
       inn.innerHTML = ownPanel();
     } else if (ed.fly === 'motion'){
@@ -734,6 +752,12 @@ async function addImageFiles(files, at){
 function placeImages(added, at){
   const items = added.map(function(a, i){ return a.video ? videoItem(a, at, i) : imageItem(a, at, i); });
   if (ed.deck.slides[ed.at].items.length + items.length > 60){ ui.toast('A slide holds up to 60 items'); return; }
+  /* Never exactly on top of another item: it looked as if nothing had been added. */
+  const there = ed.deck.slides[ed.at].items.slice();
+  items.forEach(function(it){
+    if (!at) for (let k = 0; k < 20 && there.some(function(o){ return Math.abs(o.x - it.x) < 24 && Math.abs(o.y - it.y) < 24; }); k++){ it.x = Math.min(1880 - it.w, it.x + 40); it.y = Math.min(1040 - it.h, it.y + 40); }
+    there.push(it);
+  });
   change(function(d){ items.forEach(function(it){ d.slides[ed.at].items.push(it); }); });
   setSelection(items.map(function(it){ return it.id; }));
   ui.toast(items.length > 1 ? 'Added ' + items.length + ' files' : (items[0].type === 'video' ? 'Video added' : 'Image added'));
@@ -784,7 +808,7 @@ function motionPanel(){
       (items.length > 1 ? '<div class="ed-mbtns"><button class="btn btn-ghost sm" data-mo="clicks" title="Each item waits for its own click, top to bottom and left to right. Items grouped together appear together.">One click each</button></div>' : '') +
       '<p class="ed-mh">Effects</p><p>Play when the item appears. Click an effect to see it on the slide.</p>' +
       '<p class="ed-mh">Entrance</p>' + chips('in', ENTRANCES, same('in')) +
-      (items.some(function(t){ return t.type === 'text'; }) ? '<p class="ed-mh">Text effect</p>' + chips('text', TEXT_FX, same('text')) : '') +
+      (items.some(function(t){ return t.type === 'text'; }) ? '<p class="ed-mh">Text effect</p>' + chips('text', TEXT_FX, (function(){ const tx = items.filter(function(t){ return t.type === 'text'; }).map(function(t){ return (t.anim || {}).text || ''; }); return tx.every(function(v){ return v === tx[0]; }) ? tx[0] : null; })()) : '') +
       '<p class="ed-mh">Looping</p>' + chips('loop', LOOPS, same('loop')) +
       '<div class="ed-mrow"><label>Delay <input type="number" data-mon="delay" min="0" max="20" step="0.1" value="' + ((A.delay || 0) / 1000) + '" aria-label="Delay in seconds"> s</label>' +
       '<label>Length <input type="number" data-mon="dur" min="0" max="10" step="0.1" placeholder="auto" value="' + (A.dur ? A.dur / 1000 : '') + '" aria-label="Entrance length in seconds"> s</label></div>' +
@@ -929,8 +953,8 @@ function motionAction(act){
     previewItems(order); return;
   }
   if (act === 'trans-all'){
-    const v = s.trans || '';
-    change(function(d){ d.slides.forEach(function(sl){ if (v) sl.trans = v; else delete sl.trans; }); });
+    const v = s.trans || '', len = v && s.transDur;
+    change(function(d){ d.slides.forEach(function(sl){ if (v) sl.trans = v; else delete sl.trans; if (len) sl.transDur = len; else delete sl.transDur; }); });
     ui.toast(v ? 'Every slide now uses ' + TRANSITIONS.find(function(x){ return x.id === v; }).name : 'Transitions removed from every slide');
   }
 }
@@ -998,9 +1022,15 @@ function newSlide(){
   return normSlide({ layout: 'title-points', content: { title: '', points: [] }, note: '' });
 }
 function addSlide(){ change(function(d){ d.slides.splice(ed.at + 1, 0, newSlide()); ed.at = ed.at + 1; }); }
+/* New ids for copied items; an arrow copied with its boxes joins the copies, not the originals. */
+function renewIds(items){
+  const to = {}; items.forEach(function(it){ const id = uid('i'); to[it.id] = id; it.id = id; });
+  items.forEach(function(it){ if (it.type === 'connector'){ it.props.from = to[it.props.from] || it.props.from; it.props.to = to[it.props.to] || it.props.to; } });
+  return items;
+}
 function dupSlide(i){
   change(function(d){
-    const c = clone(d.slides[i]); c.id = uid('s'); c.items.forEach(function(it){ it.id = uid('i'); });
+    const c = clone(d.slides[i]); c.id = uid('s'); delete c.quiz; renewIds(c.items);
     d.slides.splice(i + 1, 0, c); ed.at = i + 1;
   });
 }
@@ -1085,9 +1115,20 @@ function endEdit(){
   editing = null; lastMerge = null;
   hideHint();
 }
+/* Never more text on the slide than what is kept: what goes over is taken out where it was typed. */
+let toldAt = 0;
+function fitText(el, max){
+  const raw = readText(el); if (raw.length <= max) return raw;
+  const flat = el.textContent.replace(/\u00a0/g, ' ').replace(/\n+$/, ''), off = flat === raw ? caretOffset(el) : raw.length, after = raw.slice(off);
+  const before = raw.slice(0, off).slice(0, Math.max(0, max - after.length)), v = (before + after).slice(0, max);
+  el.textContent = v;
+  const r = document.createRange(), n = el.firstChild; if (n){ r.setStart(n, Math.min(before.length, v.length)); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  if (Date.now() - toldAt > 4000){ toldAt = Date.now(); ui.toast('This text holds up to ' + max + ' characters'); }
+  return v;
+}
 function onFieldInput(){
   const el = editing.el, f = editing.field, at = editing.at;
-  const v = readText(el).slice(0, MAXLEN[isPoint(f) ? 'point' : f] || 400);
+  const v = fitText(el, MAXLEN[isPoint(f) ? 'point' : f] || 400);
   el.classList.toggle('u-ph', !v);
   change(function(d){ setField(d, at, f, v); }, { merge: 'f:' + editing.sid + ':' + f, quiet: true });
   refreshThumb(at); drawSelection(); showHint();
@@ -1358,12 +1399,12 @@ function ungroupSel(){
 function copiesOf(list, dx, dy){
   const n = {}, map = {};
   list.forEach(function(i){ if (i.group) n[i.group] = (n[i.group] || 0) + 1; });
-  return list.map(function(i){
-    const c = clone(i); c.id = uid('i'); c.x = Math.min(Math.round(c.x + dx), 1880); c.y = Math.min(Math.round(c.y + dy), 1040);
+  return renewIds(list.map(function(i){
+    const c = clone(i); c.x = Math.min(Math.round(c.x + dx), 1880); c.y = Math.min(Math.round(c.y + dy), 1040);
     if (c.group){ if (n[c.group] > 1) c.group = map[c.group] || (map[c.group] = uid('g')); else delete c.group; }
     delete c.locked;
     return c;
-  });
+  }));
 }
 
 /* ---- Copy, cut, paste ----
@@ -1564,8 +1605,8 @@ function autoOpenObj(){
   if (!it || it.type !== 'object3d' || ed.multi.length){ autoObj = null; return; }
   if (it.id === autoObj) return;
   autoObj = it.id;
-  const id = it.id, go = function(){ if (view.mode === 'editor' && ed.sel === id && ed.fly !== 'obj' && ed.fly !== 'theme' && ed.fly !== 'labels'){ ed.fly = 'obj'; draw(); } };
-  if (ed.fly === 'obj' || ed.fly === 'theme' || ed.fly === 'labels') return;
+  const id = it.id, go = function(){ if (view.mode === 'editor' && ed.sel === id && ed.fly !== 'obj' && ed.fly !== 'theme' && ed.fly !== 'labels' && ed.fly !== 'quiz'){ ed.fly = 'obj'; draw(); } };
+  if (ed.fly === 'obj' || ed.fly === 'theme' || ed.fly === 'labels' || ed.fly === 'quiz') return;
   if (ptrDown) window.addEventListener('pointerup', go, { once: true }); else go();
 }
 function drawSelection(){
@@ -1621,6 +1662,17 @@ function placeTools(html, label, x, y, h, g, c, below){
   const sl = c.scrollLeft, st = c.scrollTop;
   let ty = top - t.offsetHeight - 14; if (ty < st + 6) ty = Math.min(bottom + 14 + (below || 0), st + c.clientHeight - t.offsetHeight - 6);
   t.style.left = clamp(g.ox + x * g.k, sl + 6, Math.max(sl + 6, sl + c.clientWidth - t.offsetWidth - 6)) + 'px'; t.style.top = Math.max(st + 6, ty) + 'px';
+}
+/* While a box is dragged or resized, the arrows joined to it are drawn again in place. */
+function redrawConns(){
+  const items = ed.deck.slides[ed.at].items;
+  items.forEach(function(it){
+    if (it.type !== 'connector') return;
+    const el = document.querySelector('#ed-canvas [data-item="' + it.id + '"]'); if (!el) return;
+    const h = connectorHTML(it, items, it.anim); if (!h || el._cn === h) return;
+    const t = document.createElement('div'); t.innerHTML = h; const n = t.firstElementChild; if (!n) return;
+    n._cn = h; el.replaceWith(n);
+  });
 }
 function placeItemEl(it){
   const el = document.querySelector('#ed-canvas [data-item="' + it.id + '"]'); if (!el) return;
@@ -1720,15 +1772,27 @@ function beginDrag(e, id, mode){
     ['x', 'y', 'w', 'h'].forEach(function(p){ r[p] = Math.round(r[p]); });
     measures = mode === 'move' ? measureGaps(visRect({ x: r.x, y: r.y, w: r.w, h: r.h, rot: rot }), [id]) : [];
     change(function(d){ const t = findItem(d, id); Object.assign(t, r); if (size) t.props.size = size; }, { merge: key, quiet: true });
-    if (size && size !== st.size) drawCanvas(); else { placeItemEl(findItem(ed.deck, id)); drawSelection(); }
+    if (size && size !== st.size) drawCanvas(); else { placeItemEl(findItem(ed.deck, id)); redrawConns(); drawSelection(); }
   };
   const up = function(){
     c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
     guides = []; measures = [];
     if (moved){ lastMerge = null; refreshThumb(ed.at); }
     drawSelection();
+    if (!moved && mode === 'move' && !copy) secondPress(id);
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+}
+/* A double-click on an item opens its text, code or numbers. Counted here: the browser often reports
+   no double-click, because the frame under the pointer is drawn again between the two presses. */
+let lastPress = { id: '', t: 0 };
+function secondPress(id){
+  const now = performance.now(), twice = lastPress.id === id && now - lastPress.t < 500;
+  lastPress = { id: id, t: twice ? 0 : now };
+  const it = twice && ed.sel === id && findItem(ed.deck, id); if (!it) return;
+  if (it.type === 'text') startItemEdit(id, false);
+  else if (it.type === 'code') openCodeEditor(id);
+  else if (it.type === 'chart') openChartEditor(id);
 }
 /* Drag to turn (Phase 4a, decided by the author on 24 Nov 2026): on a selected 3D object, a drag in
    the middle of its frame turns it (across: Turn, yaw) and tilts it (up and down: Tilt, pitch),
@@ -1841,7 +1905,7 @@ function beginMultiDrag(e, mode, onClick){
       const ox = Math.round(r.x - B.x1), oy = Math.round(r.y - B.y1);
       measures = measureGaps({ x: B.x1 + ox, y: B.y1 + oy, w: B.w, h: B.h }, ids);
       change(function(d){ start.forEach(function(s){ const t = findItem(d, s.id); t.x = s.x + ox; t.y = s.y + oy; }); }, { merge: key, quiet: true });
-      multiItems().forEach(placeItemEl);
+      multiItems().forEach(placeItemEl); redrawConns();
       drawSelection();
     } else {
       const ax = mode.indexOf('w') >= 0 ? B.x2 : B.x1, ay = mode.indexOf('n') >= 0 ? B.y2 : B.y1;
@@ -2027,11 +2091,9 @@ function bindItems(){
     openMenu(e.clientX, e.clientY);
   });
   c.addEventListener('dblclick', function(e){
-    if (e.target.closest('#ed-sel .h-rot')){ const it = selItem(); if (it && it.rot){ const id = it.id; change(function(d){ findItem(d, id).rot = 0; }); } return; }
-    if (!e.target.closest('#ed-sel')) return;
-    const it = selItem(); if (it && it.type === 'text') startItemEdit(it.id, false);
-    else if (it && it.type === 'code') openCodeEditor(it.id);
-    else if (it && it.type === 'chart') openChartEditor(it.id);
+    /* The pointer is captured while an item is pressed, so the event names the canvas: ask what is under it. */
+    const hit = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+    if (hit.closest('#ed-sel .h-rot')){ const it = selItem(); if (it && it.rot){ const id = it.id; change(function(d){ findItem(d, id).rot = 0; }); } }
   });
 }
 /* Where a new chart, code block or video goes (found by using the app: they landed on the title).
@@ -2146,8 +2208,16 @@ function itemAction(act, v){
     else if (act === 'ssides') p.sides = clamp((p.sides || 6) + (v === '+' ? 1 : -1), 3, 12);
     else if (act === 'spoints') p.points = clamp((p.points || 5) + (v === '+' ? 1 : -1), 4, 12);
     else if (act === 'skind' && SHAPE_KINDS.some(function(k){ return k[0] === v; }) && v !== p.kind){
-      if (v === 'line' && p.kind !== 'line'){ t.y += Math.round(t.h / 2) - 3; t.h = 6; delete p.style; delete p.stroke; }
-      else if (v !== 'line' && p.kind === 'line'){ t.h = Math.max(t.h, v === 'circle' ? t.w : 200); delete p.arrows; if (!p.style) delete p.dash; }
+      if (v === 'line' && p.kind !== 'line'){
+        wasBox[id] = { h: t.h, fill: p.fill }; t.y += Math.round(t.h / 2) - 3; t.h = 6; delete p.style; delete p.stroke;
+        if (p.fill === 'surface') p.fill = 'muted';   /* a line in the surface color can hardly be seen */
+      }
+      else if (v !== 'line' && p.kind === 'line'){
+        /* Back to a shape: the size it had before it was a line. */
+        const b = wasBox[id], h = b && t.h === 6 ? b.h : Math.max(t.h, v === 'circle' ? t.w : 200);
+        if (b && b.fill === 'surface' && p.fill === 'muted') p.fill = b.fill;
+        t.y = Math.round(t.y + t.h / 2 - h / 2); t.h = h; delete wasBox[id]; delete p.arrows; if (!p.style) delete p.dash;
+      }
       if (v === 'circle'){ const s = Math.round(clamp(Math.max(t.w, t.h), 40, 600)); t.w = s; t.h = s; }
       if (v === 'polygon' && !p.sides) p.sides = 6;
       if (v === 'star' && !p.points) p.points = 5;
@@ -2166,6 +2236,7 @@ function itemAction(act, v){
    The shared 3D canvas is lifted above the editor for the preview (it is transparent everywhere
    except the object's box, and never catches clicks), so the object can be watched in place,
    even while it is dragged. "Still" objects preview one play. */
+const wasBox = {};
 let playing = null, playT = 0;
 function previewObject(it){
   stopPreview();
@@ -2298,7 +2369,7 @@ function startItemEdit(id, selectAll){
   else caretTo(el, true);
 }
 function onItemInput(){
-  const id = itemEditing.id, at = itemEditing.at, v = readText(itemEditing.el).slice(0, 2000);
+  const id = itemEditing.id, at = itemEditing.at, v = fitText(itemEditing.el, 2000);
   change(function(d){ const t = d.slides[at].items.find(function(i){ return i.id === id; }); if (t) t.props.text = v; }, { merge: 'it:' + id, quiet: true });
   refreshThumb(at);
 }
@@ -2475,6 +2546,8 @@ function onClick(e){
   const g = t.closest('[data-go]'); if (g){ go(+g.dataset.go); return; }
   if (swallowClick && t.closest('#ed-canvas')){ swallowClick = false; return; }
   const ip = t.closest('#ed-tools [data-ip]'); if (ip){ if (ed.multi.length) multiAction(ip.dataset.ip); else itemAction(ip.dataset.ip, ip.dataset.v); return; }
+  const qp = t.closest('[data-qp]'); if (qp){ quizPanelClick(qp, quizApi); return; }
+  const qs = t.closest('[data-qs]'); if (qs){ ed.fly = 'quiz'; go(+qs.dataset.qs); return; }
   const own = t.closest('[data-own]'); if (own){ ownAction(own); return; }
   const icChip = t.closest('[data-icg]'); if (icChip){ icG = +icChip.dataset.icg; icQ = ''; const f = $('ed-icon-q'); if (f) f.value = ''; paintIcons(); return; }
   const ad = t.closest('[data-add]'); if (ad){ addItem(ad.dataset.add); return; }
@@ -2499,6 +2572,7 @@ function onClick(e){
   const f = t.closest('[data-fly]'); if (f){ ed.fly = ed.fly === f.dataset.fly ? null : f.dataset.fly; draw(); return; }
   const a = t.closest('[data-ed]'); if (!a) return;
   const act = a.dataset.ed;
+  if (act === 'undo' || act === 'redo'){ quizApi[act](); return; }
   if (act === 'hub'){ location.hash = 'hub'; }
   else if (act === 'show-rule') setBlock('rule', { off: null });
   else if (act === 'undo') undo();

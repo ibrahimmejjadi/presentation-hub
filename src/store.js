@@ -4,6 +4,7 @@ import { ENTRANCES, LOOPS, TEXT_FX, TRANSITIONS, EASES, DIRS } from './motion.js
 import { partsStored, labelsStored } from './parts.js';
 import { dbOp } from './db.js';
 import { normTags, normTagStyle, TAG_TYPES } from './tags.js';
+import { normQuiz, normStop } from './quiz.js';
 import { ASSET_RE, assetsOf, embedAssets, importAssets, writeFolderAssets, readFolderAssets } from './assets.js';
 export { THEMES, FONTS };
 
@@ -90,7 +91,7 @@ export function normItem(it){
      a unit after the numbers; values shown or not; grid lines or not; a theme color. */
   else if (it.type === 'chart'){
     const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 12).filter(function(r){ return r && typeof r === 'object'; })
-      .map(function(r){ const o2 = { l: str(r.l, 40), v: Math.round(num(r.v, 0, -1e9, 1e9) * 100) / 100 }; if (p.two === true) o2.v2 = Math.round(num(r.v2, 0, -1e9, 1e9) * 100) / 100; return o2; });
+      .map(function(r){ const o2 = { l: str(r.l, 40), v: chartNum(r.v) }; if (p.two === true) o2.v2 = chartNum(r.v2); return o2; });
     o.props = { kind: pick(p.kind, ['bar', 'line', 'donut'], 'bar'), rows: rows.length ? rows : [{ l: 'A', v: 1 }], unit: str(p.unit, 8),
       values: p.values !== false, grid: p.grid === true, color: pick(p.color, ['accent', 'fg', 'muted'], 'accent') };
     /* After the coverage test: a second series (bars and line), one highlighted row, an axis that
@@ -152,6 +153,8 @@ function normAnim(a, type){
   if (lsize !== 100) o.lsize = lsize;
   return o;
 }
+/* A chart's number: two decimals, up to a thousand million million (whole above a million million). */
+function chartNum(v){ const n = num(v, 0, -1e15, 1e15); return Math.abs(n) >= 1e12 ? Math.round(n) : Math.round(n * 100) / 100; }
 /* A group needs two or more items: a group left with one item (after a delete, a cut...) is undone. */
 export function tidyGroups(items){
   const n = {};
@@ -199,15 +202,20 @@ export function normSlide(s){
   }
   if (TITLE_IDS.indexOf(s.titleFx) >= 0) o.titleFx = s.titleFx;
   const fm = normFmt(s.fmt); if (fm) o.fmt = fm;
+  /* A quiz stop after this slide (quiz.js), only stored when set. */
+  const qs = normStop(s.quiz); if (qs) o.quiz = qs;
   return o;
 }
 export function normDeck(r){
   if (!r || typeof r !== 'object') return null;
   const now = Date.now(), slides = Array.isArray(r.slides) ? r.slides.slice(0, 200).map(normSlide) : [];
-  return { v: SCHEMA, id: okId(r.id) ? r.id : uid('d'), title: str(r.title, 120).trim() || 'Untitled deck',
+  const out = { v: SCHEMA, id: okId(r.id) ? r.id : uid('d'), title: str(r.title, 120).trim() || 'Untitled deck',
     date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : '', module: str(r.module, 60), lang: r.lang === 'EN' ? 'EN' : 'FR',
     theme: normTheme(r.theme), slides: slides.length ? slides : [normSlide({ layout: 'cover' })],
     createdAt: num(r.createdAt, now, 0, 9e15), updatedAt: num(r.updatedAt, now, 0, 9e15) };
+  /* The live quiz (quiz.js), only stored when there is one. */
+  const z = normQuiz(r.quiz); if (z) out.quiz = z;
+  return out;
 }
 export function starterDeck(o){
   const fr = o.lang !== 'EN', t = THEMES[o.preset] || THEMES.studio;
@@ -412,7 +420,7 @@ export function backupAll(){
   if (Store.presets.length) o0.presets = Store.presets;
   withAssets(list, o0, function(o){ offerFile('presentation-hub-backup-' + isoDay() + '.json', o); });
 }
-export function contentKey(d){ return JSON.stringify([d.title, d.date, d.module, d.lang, d.theme, d.slides]); }
+export function contentKey(d){ return JSON.stringify([d.title, d.date, d.module, d.lang, d.theme, d.slides, d.quiz || 0]); }
 export async function importText(text){
   let raw; try { raw = JSON.parse(text); } catch(e) { ui.toast('That file is not a Presentation Hub file'); return; }
   if (raw && raw.assets) await importAssets(raw.assets);
