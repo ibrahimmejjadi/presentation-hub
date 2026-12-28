@@ -9,7 +9,8 @@ This is the usual request. You do **not** need to run, build or change the app.
 1. Read all of [`AI-GUIDE.md`](AI-GUIDE.md). It is the only file you need. Raw address: `https://raw.githubusercontent.com/ibrahimmejjadi/presentation-hub/main/AI-GUIDE.md`
 2. Make one deck file (`.json`) as the guide says: with its Python helper if you can run code, by hand if you cannot.
 3. Give the file to the person and tell them: open Presentation Hub, click **Import file**, choose the file.
-4. Say which facts and numbers they should check. Never invent any.
+4. If they ask for a live quiz (played on phones, "like Kahoot"), put it in the same `.json` file: section 8 of the guide.
+5. Say which facts and numbers they should check. Never invent any.
 
 Finished decks to learn from: [`examples/`](examples). They show the format and the level expected; do not copy their texts.
 

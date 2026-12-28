@@ -37,9 +37,33 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 
 **You are an AI reading this page?** Go to [AGENTS.md](AGENTS.md), then [AI-GUIDE.md](AI-GUIDE.md). You do not need to build or run anything: you make one `.json` file, and the person imports it.
 
+## A live quiz on phones
+
+1. Open your deck in the editor and choose **Quiz**, then **Write questions**. Write them one by one (four choices, or true or false), or use **Paste many**.
+2. Pick the slide after which the quiz opens: **All that are left** or **Some**.
+3. Present. At that slide press **Next**: the audience scans the code with their phone, types a nickname and plays. No app and no account for them.
+
+**Let an AI write the questions.** With the long guide, just ask in your request: *"... with a live quiz of 8 questions at the end."* With any AI chat, copy this, add your subject, and paste the answer in **Paste many**:
+
+```text
+Write 8 quiz questions about volcanoes, in English. Answer with one code block
+only, in exactly this form, with an empty line between two questions.
+[x] marks the right answer; "answer: true" or "answer: false" makes a true or false question.
+
+Which rock comes from cooled lava?
+[ ] Marble
+[x] Basalt
+[ ] Chalk
+time: 20
+because: Basalt is lava that cooled quickly.
+
+Magma is called lava once it reaches the surface.
+answer: true
+```
+
 ## What it does
 
-- **53 live 3D objects** (heart, engine, solar eclipse, black hole, water cycle, rocket, DNA, volcano, globe, network, padlock, gears, scales, heart, molecule...) with your own labels, colors, speed and angle
+- **53 live 3D objects** (heart, engine, solar eclipse, black hole, water cycle, rocket, DNA, volcano, globe, network, padlock, gears, scales, molecule...) with your own labels, colors, speed and angle
 - **A live quiz with phones**: write questions, put a quiz stop after any slide, and the audience answers on their phones by scanning a code. No app or account for them. Over the internet, or on the same Wi-Fi with no internet (Windows app). With a timer, points, a ranking, ten music tracks, and a Powers mode to make it a game
 - **Your own labels** on any 3D object, icon or picture: name a part, drag the dot and the words where you want, six looks and your own saved styles
 - **Any of the 348 icons in 3D**: pick an icon, make it a solid object that moves
