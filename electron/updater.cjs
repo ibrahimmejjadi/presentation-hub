@@ -58,11 +58,17 @@ async function prepare(file, sha256, cur){
   } catch (e) { await F.rm(next, { force: true }).catch(function(){}); throw new Error('place'); }
   return next;
 }
+/* A file just written can be held for a while (an antivirus reading it): both moves are tried for a long time
+   before giving up (a real update failed on 27 Dec 2026 after one try). What happened goes to PH_LOG. */
 const HELPER = [
-  "$c = $env:PH_CUR; $n = $env:PH_NEW; $o = $c + '.old'",
-  'for ($i = 0; $i -lt 180; $i++) { try { if ([IO.File]::Exists($o)) { [IO.File]::Delete($o) }; [IO.File]::Move($c, $o); break } catch { Start-Sleep -Milliseconds 500 } }',
-  'if (-not [IO.File]::Exists($c)) { try { [IO.File]::Move($n, $c) } catch { [IO.File]::Move($o, $c) } }',
-  'try { [void][Diagnostics.Process]::Start($c) } catch {}',
+  "$c = $env:PH_CUR; $n = $env:PH_NEW; $o = $c + '.old'; $l = $env:PH_LOG; $e = ''",
+  "function say($t) { if ($l) { try { Add-Content -LiteralPath $l -Value ((Get-Date -Format s) + ' ' + $t) } catch {} } }",
+  "if ($l) { try { Set-Content -LiteralPath $l -Value ((Get-Date -Format s) + ' waiting for the app to close') } catch {} }",
+  'for ($i = 0; $i -lt 180; $i++) { try { if ([IO.File]::Exists($o)) { [IO.File]::Delete($o) }; [IO.File]::Move($c, $o); break } catch { $e = $_.Exception.Message; Start-Sleep -Milliseconds 500 } }',
+  "if ([IO.File]::Exists($c)) { say ('not updated, the old file could not be moved: ' + $e) } else {" +
+    " for ($i = 0; $i -lt 180; $i++) { try { [IO.File]::Move($n, $c); break } catch { $e = $_.Exception.Message; if ($i -eq 0) { say ('new file not ready, trying again: ' + $e) }; Start-Sleep -Milliseconds 500 } };" +
+    " if ([IO.File]::Exists($c)) { say 'updated' } else { [IO.File]::Move($o, $c); say ('not updated, the new file could not be moved: ' + $e) } }",
+  "if (-not $env:PH_NOSTART) { try { [void][Diagnostics.Process]::Start($c) } catch { say ('could not open: ' + $_.Exception.Message) } }",
   'for ($i = 0; $i -lt 40; $i++) { try { [IO.File]::Delete($o); [IO.File]::Delete($n); break } catch { Start-Sleep -Milliseconds 500 } }'
 ].join('; ');
 function swapAfterExit(next, cur, env){
@@ -137,13 +143,18 @@ function init(guarded, electron, getWin){
   const app = electron.app, pkg = require('../package.json');
   const mode = !app.isPackaged || pkg.publicBuild !== true ? 'private' : (process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'setup');
   const here = process.env.PORTABLE_EXECUTABLE_FILE || '';
+  let installing = false;
   const up = create({
     version: app.getVersion(), kind: mode === 'portable' ? 'Portable' : 'Setup', canInstall: mode !== 'private', tmp: app.getPath('temp'),
     fetch: function(u, q){ return electron.net.fetch(u, q); },
     run: async function(file, sha256){
       /* The portable program tells its child where it is; the new one must find that out by itself. */
       const env = Object.assign({}, process.env); Object.keys(env).forEach(function(k){ if (/^PORTABLE_EXECUTABLE_/.test(k)) delete env[k]; });
-      if (mode === 'portable') await swapAfterExit(await prepare(file, sha256, here), here, env);
+      if (mode === 'portable'){
+        installing = true;   /* the tidy-up below must not take the new file away */
+        env.PH_LOG = path.join(app.getPath('userData'), 'update.log');
+        try { await swapAfterExit(await prepare(file, sha256, here), here, env); } catch (e) { installing = false; throw e; }
+      }
       else await new Promise(function(ok, bad){
         /* --updated: keep the user's data; /S: no windows; --force-run: open the app when done. */
         const p = require('child_process').spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore', env: env });
@@ -154,7 +165,7 @@ function init(guarded, electron, getWin){
   });
   /* An installed update leaves its Setup file (about 120 MB) in the temporary folder: tidy up a minute after the start. */
   setTimeout(function(){
-    if (mode === 'portable') dropOld(here);
+    if (mode === 'portable' && !installing) dropOld(here);
     const t = app.getPath('temp');
     fs.promises.readdir(t).then(function(l){ l.filter(function(n){ return /^presentation-hub-update-[A-Za-z0-9]{6}$/.test(n) && !up.owns(path.join(t, n)); }).forEach(function(n){ fs.promises.rm(path.join(t, n), { recursive: true, force: true }).catch(function(){}); }); }).catch(function(){});
   }, 60000).unref();
