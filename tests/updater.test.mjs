@@ -16,9 +16,16 @@ const until = async (f, ms = 30000) => { for (let t = 0; t < ms; t += 250){ if (
 test('portable: the file is swapped after the running one lets go of it', { skip: process.platform !== 'win32' }, async () => {
   const d = box(), cur = path.join(d, '1 - Presentation Hub [é] Portable.exe'), file = path.join(d, 'download.exe'); fs.writeFileSync(cur, 'old'); fs.writeFileSync(file, NEW);
   const h = hold(cur, 4000); await sleep(1500); assert.throws(() => fs.renameSync(cur, cur + 'x'), 'it is really locked');
-  const next = await U.prepare(file, sha(NEW), cur); await U.swapAfterExit(next, cur, process.env);
+  const next = await U.prepare(file, sha(NEW), cur); await U.swapAfterExit(next, cur, Object.assign({}, process.env, { PH_NOSTART: '1' }));
   await sleep(800); assert.equal(fs.readFileSync(cur, 'utf8'), 'old', 'nothing moves while it is held');
   assert.ok(await until(() => fs.existsSync(cur) && fs.statSync(cur).size === NEW.length && !fs.existsSync(next) && !fs.existsSync(cur + '.old')), 'swapped and tidied');
+  h.kill(); fs.rmSync(d, { recursive: true, force: true }); });
+test('portable: a new file that is held for a moment (antivirus) is waited for, and it is written down', { skip: process.platform !== 'win32' }, async () => {
+  const d = box(), cur = path.join(d, 'app.exe'), file = path.join(d, 'download.exe'), log = path.join(d, 'update.log'); fs.writeFileSync(cur, 'old'); fs.writeFileSync(file, NEW);
+  const next = await U.prepare(file, sha(NEW), cur), h = hold(next, 6000); await sleep(1500);
+  await U.swapAfterExit(next, cur, Object.assign({}, process.env, { PH_NOSTART: '1', PH_LOG: log }));
+  assert.ok(await until(() => fs.existsSync(cur) && fs.statSync(cur).size === NEW.length && !fs.existsSync(next) && !fs.existsSync(cur + '.old')), 'swapped once the file was free');
+  assert.ok(await until(() => /updated\s*$/.test(fs.readFileSync(log, 'utf8'))), 'logged'); assert.match(fs.readFileSync(log, 'utf8'), /new file not ready/);
   h.kill(); fs.rmSync(d, { recursive: true, force: true }); });
 test('portable: when it cannot be prepared, nothing changes', async () => { const d = box(), cur = path.join(d, 'app.exe'), file = path.join(d, 'download.exe'); fs.writeFileSync(cur, 'old'); fs.writeFileSync(file, NEW);
   await assert.rejects(U.prepare(file, 'f'.repeat(64), cur), /place/); assert.equal(fs.readFileSync(cur, 'utf8'), 'old'); assert.deepEqual(fs.readdirSync(d).sort(), ['app.exe', 'download.exe']);
