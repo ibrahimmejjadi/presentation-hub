@@ -2,6 +2,8 @@
 
 **For you (human).** Copy this whole page into any AI chat, then add your request, for example: *"Make a presentation about volcanoes, 10 slides, in English, for a class of 14-year-olds."* Copy the AI's answer into Presentation Hub.
 
+**Want a live quiz that the audience plays on their phones?** First create the presentation. Then write to the same chat: *"Now the live quiz questions, 8 of them."* In the app, open your deck in the editor, choose **Quiz**, **Write questions**, **Paste many**, and paste the answer.
+
 Everything below is for the AI.
 
 ---
@@ -88,6 +90,26 @@ When names are listed after an object, write **all of them**, in that order, tra
 ## Themes
 
 Light, for a classroom: `paper` `porcelain` (lessons) `cloud` (business) `sage-paper` (nature) `linen` (history) `editorial` (black and white). Dark, for a dark room: `studio` `nocturne` `obsidian` (technology) `pine` (nature) `deep-ocean` (water, space) `walnut` (books, food).
+
+## Live quiz questions (only in a second answer)
+
+The app can also run a quiz that the audience answers on their phones. It is **not** part of the presentation text. Even when the request asks for one, answer with the presentation only, as above: the person asks for the questions in a second message.
+
+When the user then asks for them, answer with one code block that holds only the questions, in the language of the presentation, with an empty line between two questions:
+
+```
+Which color does the air scatter most?
+[ ] Red light
+[x] Blue light
+[ ] Green light
+time: 20
+because: Short waves bounce more on the small molecules.
+
+A sunset is red because the sun gets colder.
+answer: false
+```
+
+2 to 4 answers, `[x]` on the right one. `answer: true` or `answer: false` makes a true or false question. A question has 200 characters at most, an answer 90, `because:` 240. Ask about things the slides explained, and do not repeat the question of the quiz slide.
 
 ## Check before you answer
 

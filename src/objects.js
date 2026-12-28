@@ -14,6 +14,7 @@ import { buildNetwork } from './scenes/network.js';
 import { buildGyro } from './scenes/gyro.js';
 import { VIBE_OBJECTS } from './scenes/vibe.js';
 import { FIELD_OBJECTS } from './scenes/fields.js';
+import { LOGO_OBJECT } from './scenes/logo3d.js';
 import { ARROW_OBJECTS } from './scenes/arrow.js';
 import { SUPERVISION_OBJECTS } from './scenes/supervision.js';
 import { EARTH_OBJECTS } from './scenes/earth.js';
@@ -40,7 +41,7 @@ export const OBJECTS = [
 /* Added after the coverage test, for fields outside IT (scenes/fields.js): people, globe,
    molecule, heart. */
 ].concat(VIBE_OBJECTS, FIELD_OBJECTS, ARROW_OBJECTS, SUPERVISION_OBJECTS, EARTH_OBJECTS, IDEA_OBJECTS, ICON_OBJECTS, CUTAWAY_OBJECTS, WORLD_OBJECTS, TOPIC_OBJECTS);
-export const OBJECT_BY_ID = {};
+export const OBJECT_BY_ID = { logo3d: LOGO_OBJECT };
 OBJECTS.forEach(function(o){ OBJECT_BY_ID[o.id] = o; });
 /* The 3D panel shows the objects in these groups (1.6.0); one that is in no group comes last. */
 const GROUPS = [
