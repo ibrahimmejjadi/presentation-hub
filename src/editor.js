@@ -473,7 +473,7 @@ function setObjView(key, raw, live){
 function objViewDone(){
   lastMerge = null; refreshThumb(ed.at);
   const it = selItem(), r = document.querySelector('#ed-fly-in [data-ovr]');
-  if (r && it) r.disabled = !objectView(it.props) && !it.props.parts;
+  if (r && it) r.disabled = !objectView(it.props) && (!it.props.parts || it.props.kind === 'logo3d');
 }
 /* The pictures of the 3D panel are drawn one per frame (1.6.0): more than fifty at once froze it. A
    picture made before comes back at once (engine.js keeps them). */
@@ -711,7 +711,7 @@ function objViewAction(t){
   const id = it.id;
   change(function(d){
     const p = findItem(d, id).props;
-    if (t.dataset.ovr){ delete p.yaw; delete p.pitch; delete p.zoom; delete p.pose; delete p.spin; delete p.parts; }
+    if (t.dataset.ovr){ delete p.yaw; delete p.pitch; delete p.zoom; delete p.pose; delete p.spin; if (p.kind !== 'logo3d') delete p.parts; }
     else if (t.dataset.ovs === '0') p.spin = false;
     else delete p.spin;
   });
@@ -1446,14 +1446,14 @@ let styleClip = null, painting = false;
 function copyStyle(it){
   it = it || selItem(); if (!it){ ui.toast('Select one item to copy its style'); return false; }
   const p = {}; STYLE_KEYS[it.type].forEach(function(k){ p[k] = it.props[k]; });
-  styleClip = { type: it.type, props: p }; return true;
+  styleClip = { type: it.type, props: p, logo: it.props.kind === 'logo3d' }; return true;
 }
 function pasteStyle(ids){
   if (!styleClip){ ui.toast('Copy a style first: Ctrl + Alt + C, or the paint roller'); return; }
   const sc = styleClip, hits = ids.filter(function(id){ const t = findItem(ed.deck, id); return t && t.type === sc.type; });
   if (!hits.length){ if (ids.length) ui.toast('This style is for ' + TYPE_ALL[sc.type]); return; }
   /* A setting the copied item does not have (a view setting left at its default) is removed. */
-  change(function(d){ hits.forEach(function(id){ const p = findItem(d, id).props; STYLE_KEYS[sc.type].forEach(function(k){ if (sc.props[k] === undefined) delete p[k]; else p[k] = clone(sc.props[k]); }); }); });
+  change(function(d){ hits.forEach(function(id){ const p = findItem(d, id).props; STYLE_KEYS[sc.type].forEach(function(k){ if (k === 'parts' && (sc.logo || p.kind === 'logo3d')) return; /* a logo's parts are its outlines, not a style */ if (sc.props[k] === undefined) delete p[k]; else p[k] = clone(sc.props[k]); }); }); });
 }
 function startPainting(){
   painting = true; $('ed-canvas').classList.add('painting'); drawSelection();
@@ -1585,7 +1585,7 @@ function toolsHTML(it){
       '<span class="d"></span><button data-ip="cvalues" title="Show the numbers"' + pr(p.values) + '>Values</button>' + (p.kind === 'line' ? '<button data-ip="csmooth" title="A smooth curve through the points"' + pr(!!p.smooth) + '>Smooth</button>' : '') + (p.kind !== 'donut' ? '<button data-ip="cgrid" title="Grid lines with a scale"' + pr(p.grid) + '>Grid</button>' : '') + tail;
   }
   if (it.type === 'object3d'){
-    return '<select data-ipsel="okind\" aria-label="Which 3D object">' + OBJECTS.map(function(o){ return '<option value="' + o.id + '"' + (o.id === p.kind ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</select>' +
+    return '<select data-ipsel="okind\" aria-label="Which 3D object">' + (p.kind === 'logo3d' ? OBJECTS.concat(OBJECT_BY_ID.logo3d) : OBJECTS).map(function(o){ return '<option value="' + o.id + '"' + (o.id === p.kind ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</select>' +
       '<span class="d"></span><button data-ip="color" data-v="accent" title="Accent color"' + pr(p.color === 'accent') + '>' + dot('accent') + '</button><button data-ip="color" data-v="fg" title="Text color"' + pr(p.color === 'fg') + '>' + dot('fg') + '</button><button data-ip="color" data-v="muted" title="Secondary color"' + pr(p.color === 'muted') + '>' + dot('muted') + '</button>' +
       '<span class="d"></span><span class="lbl">Speed</span><span class="seg">' + [.5, 1, 1.5, 2].map(function(v){ return '<button data-ip="speed" data-v="' + v + '"' + pr(Math.abs(p.speed - v) < .01) + '>' + v + '×</button>'; }).join('') + '</span>' +
       '<span class="d"></span><span class="lbl">Motion</span><span class="seg">' + [[0, 'Still'], [3, 'Moving']].map(function(v){ return '<button data-ip="plays" data-v="' + v[0] + '"' + pr(v[0] ? p.plays > 0 : p.plays === 0) + ' title="' + (v[0] ? 'Moves without end while presenting (Pause with P)' : 'No animation, just the rest pose') + '">' + v[1] + '</button>'; }).join('') + '</span>' +

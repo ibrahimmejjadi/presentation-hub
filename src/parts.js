@@ -171,13 +171,31 @@ function one(s, v){
   if (typeof v !== 'number' || !isFinite(v)) return s.def;
   return Math.min(s.max, Math.max(s.min, Math.round(v / s.step) * s.step));
 }
+/* The logo object's "parts" are its outlines (scenes/logo3d.js). They come from a deck file, so every
+   number and color is checked and the sizes are capped. */
+export function cleanLogo(raw){
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.shapes)) return null;
+  const n = function(v, a, b, d){ return typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+  const shapes = [];
+  raw.shapes.slice(0, 12).forEach(function(p){
+    if (!p || !Array.isArray(p.pts) || !/^#[0-9a-f]{6}$/i.test(p.color)) return;
+    const pts = p.pts.slice(0, 200).filter(function(q){ return Array.isArray(q) && isFinite(q[0]) && isFinite(q[1]); }).map(function(q){ return [n(q[0], -5000, 5000, 0), n(q[1], -5000, 5000, 0)]; });
+    if (pts.length < 3) return;
+    const o = { pts: pts, color: String(p.color), z: n(p.z, -3, 3, 0), depth: n(p.depth, .01, 2, .4), at: n(p.at, 0, .8, 0) };
+    if (p.drop === true) o.drop = true;
+    shapes.push(o);
+  });
+  return shapes.length ? { k: n(raw.k, 1, 5000, 100), cx: n(raw.cx, -5000, 5000, 0), ground: n(raw.ground, -5000, 5000, 0), lift: n(raw.lift, -10, 10, 0), shapes: shapes } : null;
+}
 export function partsOf(kind, raw){
+  if (kind === 'logo3d') return cleanLogo(raw);
   const list = PARTS[kind]; if (!list) return null;
   const o = {}, r = raw && typeof raw === 'object' ? raw : {};
   list.forEach(function(s){ o[s.key] = one(s, r[s.key]); });
   return o;
 }
 export function partsStored(kind, raw){
+  if (kind === 'logo3d') return cleanLogo(raw);
   const list = PARTS[kind]; if (!list || !raw || typeof raw !== 'object') return null;
   const o = {}; let any = false;
   list.forEach(function(s){ const v = one(s, raw[s.key]); if (v !== s.def){ o[s.key] = v; any = true; } });
