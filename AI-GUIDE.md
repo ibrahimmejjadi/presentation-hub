@@ -2,6 +2,8 @@
 
 **For you (human).** Give this file to ChatGPT, Claude or another AI and write, for example: *"Read this guide and make me a presentation about volcanoes, 12 slides, in English."* The AI gives you a `.json` file. In Presentation Hub click **Import file** and choose it. You can change everything afterwards in the editor.
 
+**Want a live quiz that the audience plays on their phones?** Add it to your request, for example: *"... with a live quiz of 8 questions at the end."*
+
 Everything below is for the AI.
 
 **The five rules that matter most** (the rest of the guide explains them):
@@ -238,6 +240,7 @@ ICONS = """router switch server-rack user users users-three users-four person pe
 WIDE = dict({"black-hole": .82, "water-cycle": .84}, eclipse=.95, backup=.85, wall=.84, leaf=.82, tuning=.82, pitch=.8, earthquake=.8, bee=.78, crossroads=.78, smoke=.78, bell=.75, loan=.8, link=1.04, solar=.93, volcano=.85, assembly=.81, stages=.8, people=.76)   # width of the object, for a height of 1
 SLOTS = dict({"heart-cut": 5, "black-hole": 3, "water-cycle": 5}, engine=6, leaf=5, tajine=5, smoke=3, oven=2, eclipse=4, earthquake=4, pitch=3, crossroads=3, bell=2, tuning=2, bee=2, antibodies=2, wall=2, backup=3, loan=3, bars=8, stack=8, scale=2, volcano=5, rocket=4, bulb=3, target=2, dna=3, book=3, solar=9, ring=10, network=9, stages=6, people=7, globe=6, molecule=12)
 slides, problems, _n = [], [], [0]
+questions = []   # the live quiz (section 8)
 
 def _add(type, x, y, w, h, props, delay=0, enter="fade", click=0):
     _n[0] += 1
@@ -315,7 +318,7 @@ def _needs(p, w):
     return n * p["size"] * 1.25, widest, maxline
 def check():
     """Lists the mistakes. Fix every one, then run again until it says OK."""
-    bad = list(problems); hit = lambda a, b: min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) > 12 and min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) > 12
+    bad = list(problems) + _check_quiz(); hit = lambda a, b: min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) > 12 and min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) > 12
     for n, s in enumerate(slides, 1):
         I = s["items"]; say = lambda m: bad.append("slide %d: %s" % (n, m))
         if len(I) > 60: say("%d items, the app keeps only 60" % len(I))
@@ -374,10 +377,42 @@ def check():
     for k in sorted(set(used)):
         if used.count(k) > 2: bad.append("the 3D object %r is used %d times: twice at most (the opening and its return)" % (k, used.count(k)))
     print("\n".join(bad) if bad else "OK: no problem found"); return not bad
+def live_question(text, answers, right, time=20, why=""):
+    """One question of the live quiz (section 8). answers: 2 to 4 short texts. right: the number of the right one, 0 is the first."""
+    q = dict(type="choice", text=text, answers=[dict(t=a, ok=i == right) for i, a in enumerate(answers)], time=time)
+    if why: q["why"] = why
+    questions.append(q)
+def live_tf(text, yes, time=20, why="", lang="EN"):
+    """A true or false question. yes: True when the sentence is true. lang="FR" writes Vrai and Faux."""
+    a, b = ("Vrai", "Faux") if lang == "FR" else ("True", "False")
+    q = dict(type="tf", text=text, answers=[dict(t=a, ok=bool(yes)), dict(t=b, ok=not yes)], time=time)
+    if why: q["why"] = why
+    questions.append(q)
+def quiz_stop(n=0):
+    """The live quiz opens after the current slide. n: how many questions it plays (0: all that are left)."""
+    slides[-1]["quiz"] = dict(n=n)
+def _check_quiz():
+    bad = []
+    for i, q in enumerate(questions):
+        name, full = "live question %d" % (i + 1), [a for a in q["answers"] if a["t"].strip()]
+        if not q["text"].strip(): bad.append(name + ": no text")
+        if len(q["text"]) > 200: bad.append(name + ": 200 characters at most")
+        if not 2 <= len(q["answers"]) <= 4 or len(full) < 2: bad.append(name + ": 2 to 4 answers")
+        if not any(a["ok"] for a in full): bad.append(name + ": no right answer")
+        if full and all(a["ok"] for a in full): bad.append(name + ": at least one answer must be wrong")
+        if any(len(a["t"]) > 90 for a in full): bad.append(name + ": an answer has 90 characters at most")
+        if len(q.get("why", "")) > 240: bad.append(name + ": why has 240 characters at most")
+        if not 5 <= q["time"] <= 300: bad.append(name + ": time is 5 to 300 seconds")
+    if len(questions) > 100: bad.append("a quiz holds 100 questions at most")
+    stops = [s for s in slides if "quiz" in s]
+    if stops and not questions: bad.append("there is a quiz stop but no question")
+    if questions and not stops: bad.append("live questions but no quiz_stop(): put one after the slide where the quiz opens")
+    return bad
 def save(title, theme="paper", lang="EN", module="", filename=None):
     """theme: an id from the list in the guide. lang: FR or EN."""
     ok = check(); [s.pop("_title", None) for s in slides]; now = int(time.time() * 1000); slug = re.sub("[^a-z0-9]+", "-", unicodedata.normalize("NFKD", title.lower()).encode("ascii", "ignore").decode()).strip("-")[:40] or "deck"
     deck = dict(id="d-%s-%d" % (slug, now % 100000), title=title, date="", module=module, lang=lang, theme=dict(preset=theme), createdAt=now, updatedAt=now, slides=slides)
+    if questions: deck["quiz"] = dict(questions=questions)
     f = filename or slug + ".json"; json.dump(dict(app="presentation-hub", kind="deck", v=1, deck=deck), open(f, "w", encoding="utf-8"), ensure_ascii=False)
     print("saved", f, "with", len(slides), "slides,", sum(any(i["type"] == "object3d" for i in s["items"]) for s in slides), "with 3D"); return ok
 ```
@@ -468,7 +503,37 @@ This shows one item of each kind, not a layout (they would cover each other).
 - A slide may hold `"fmt"`: how the author moved or restyled those layout texts in the editor (place as an offset, width, size, weight, align, colour role, font). When you edit an existing deck, keep it as it is.
 - The JSON must be valid: double quotes, no comments, no comma after the last element.
 
-## 8. Before you give the file
+## 8. The live quiz with phones (only when the user asks for it)
+
+The app can run a quiz like a game show: the question is on the big screen, the audience scans a code and answers on their own phones (no app, no account), then comes a ranking. Use it when the user asks for a **live quiz**, a quiz **on phones** or "like Kahoot". If they did not ask, do not add one: say in your last two lines that you can.
+
+It is not the same as the quiz **slide** of section 6, where the speaker clicks to show the answer and nobody uses a phone. Never put the same question in both.
+
+**With the helper:** write the questions anywhere before `save()`, and call `quiz_stop()` right after the slide the quiz follows. For a quiz at the end, that is the summary slide, so that "Any questions?" comes after the quiz:
+
+```python
+slide("Ready?", note="Ask everyone to take out their phone.")
+text("Scan the code and play", 96, 300, 1728, 120, 90, font="display", bold=True, align="center")
+quiz_stop()
+live_question("Which machine gives the server's address?", ["The browser", "The DNS", "The cache"], 1, why="The DNS turns a name into an address.")
+live_tf("HTTPS encrypts the message.", True, time=15)
+```
+
+**By hand:** add `"quiz"` to the **deck** (beside `"slides"`), and `"quiz":{"n":0}` to the **slide** after which it opens:
+
+```json
+"quiz":{"questions":[
+ {"type":"choice","text":"Which machine gives the server's address?","answers":[{"t":"The browser","ok":false},{"t":"The DNS","ok":true},{"t":"The cache","ok":false}],"time":20,"why":"The DNS turns a name into an address."},
+ {"type":"tf","text":"HTTPS encrypts the message.","answers":[{"t":"True","ok":true},{"t":"False","ok":false}],"time":15}]}
+```
+
+- `ok` is `true` or `false`, never a word or a number. `n` is a number: how many questions that stop plays (`0`: all that are left). Several stops take the questions in order.
+- 2 to 4 answers; `"tf"` has exactly 2. A question: 200 characters at most; an answer: 90; `why`: 240. `time`: 5 to 300 seconds, 20 when left out. 100 questions at most.
+- Optional beside `questions`: `"mode":"powers"` (players get powers, more of a game; `"classic"` when left out), `"speed":false` (a fast answer earns no more than a slow one), `"auto":false` (the speaker presses Next between questions), `"music":"off"`.
+- Keep it readable on a phone: short answers, one clearly right answer, wrong answers that a student could really believe. 5 to 10 questions are enough.
+- Tell the user: present, reach the stop, press Next, and the audience scans the code. Over the internet, or on the same Wi-Fi without internet (Windows app only).
+
+## 9. Before you give the file
 
 - `check()` says OK (or you checked by hand: nothing off the slide, no text too long for its box, nothing under a 3D object).
 - Read the titles alone, in order: they tell the story. The conclusion answers the opening.
