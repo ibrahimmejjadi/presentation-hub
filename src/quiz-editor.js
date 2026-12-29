@@ -81,7 +81,7 @@ export function closeQuestions(){
   const el = $('qe'); if (!el) return;
   el.remove();
   /* Questions left completely empty go away. */
-  const blank = function(q){ return !q.text.trim() && !q.img && !q.why && (q.type === 'tf' || q.answers.every(function(x){ return !x.t.trim(); })); };
+  const blank = function(q){ return !q.text.trim() && !q.img && !q.aimg && !q.why && (q.type === 'tf' || q.answers.every(function(x){ return !x.t.trim(); })); };
   if (list().some(blank)) edit(function(z, d){ z.questions = z.questions.filter(function(q){ return !blank(q); }); if (!z.questions.length) delete d.quiz; });
   api.redraw();
 }
@@ -107,7 +107,7 @@ function pasteHTML(){
     '<div class="qe-row"><button class="btn btn-primary sm" data-qa="dopaste">Add these questions</button><span id="qe-found" role="status"></span></div></div>';
 }
 function formHTML(q){
-  const m = missing(q), tf = q.type === 'tf', url = q.img ? assetURL(q.img) : '';
+  const m = missing(q), tf = q.type === 'tf', pic = function(f, name, hint){ const u = q[f] ? assetURL(q[f]) : ''; return '<p class="qe-l">' + name + ' <small>' + hint + '</small></p><div class="qe-row">' + (u ? '<img class="qe-img" src="' + u + '" alt="">' : '') + '<label class="btn btn-ghost sm">' + (q[f] ? 'Replace' : 'Choose a photo or GIF') + '<input type="file" data-qpic="' + f + '" accept="image/*" hidden></label>' + (q[f] ? '<button class="btn btn-ghost sm" data-qa="noimg" data-f="' + f + '">Remove</button>' : '') + '</div>'; };
   return '<div class="qe-main"><header><h3>Question ' + (at + 1) + '</h3><span class="qe-st' + (m ? '' : ' ok') + '" id="qe-st">' + (m || 'Ready') + '</span><span class="grow"></span>' +
     '<button class="qe-mv" data-qa="up" title="Move up" aria-label="Move up"' + (at ? '' : ' disabled') + '>↑</button><button class="qe-mv" data-qa="down" title="Move down" aria-label="Move down"' + (at < list().length - 1 ? '' : ' disabled') + '>↓</button>' +
     '<button class="btn btn-ghost sm" data-qa="dup">Duplicate</button><button class="btn btn-ghost sm" data-qa="del">Delete</button><button class="btn btn-primary sm" data-qa="close">Done</button></header>' +
@@ -120,7 +120,7 @@ function formHTML(q){
     '<p class="qe-l">Time</p><div class="ed-chips">' + TIMES.map(function(t){ return '<button data-qa="time" data-v="' + t + '" aria-pressed="' + (q.time === t) + '">' + t + ' s</button>'; }).join('') + '</div>' +
     '<label class="qe-l">Why <small>shown with the answer, optional</small><input type="text" data-qf="why" maxlength="' + WHY_MAX + '" value="' + esc(q.why || '') + '" autocomplete="off"></label>' +
     '<label class="qe-l">Music <small>plays while they answer</small><select data-qmus="1"><option value="">Like the whole quiz</option><option value="off"' + (q.music === 'off' ? ' selected' : '') + '>None</option>' + QUIZ_TRACKS.map(function(t){ return '<option value="' + t[0] + '"' + (q.music === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>' +
-    '<p class="qe-l">Picture <small>optional</small></p><div class="qe-row">' + (url ? '<img class="qe-img" src="' + url + '" alt="">' : '') + '<label class="btn btn-ghost sm">' + (q.img ? 'Replace' : 'Choose a picture') + '<input type="file" id="qe-file" accept="image/*" hidden></label>' + (q.img ? '<button class="btn btn-ghost sm" data-qa="noimg">Remove</button>' : '') + '</div></div>' +
+    pic('img', 'Picture', 'while they answer, optional') + pic('aimg', 'Answer picture', 'takes its place with the answer, optional') + '</div>' +
     '<div class="qe-prev"><p class="qe-l">On the big screen</p><div id="qe-prev"></div></div></div></div>';
 }
 function preview(){
@@ -143,9 +143,9 @@ function onInput(e){
 }
 function onChange(e){
   if (e.target.dataset.qmus){ const v = e.target.value; edit(function(z){ if (v) z.questions[at].music = v; else delete z.questions[at].music; }); quizQuiet(); if (v && v !== 'off') hear(v); return; }
-  if (e.target.id !== 'qe-file' || !e.target.files.length) return;
+  const f = e.target.dataset.qpic; if (!f || !e.target.files.length) return;
   const id = list()[at].id;
-  api.pickImage(e.target.files[0]).then(function(img){ edit(function(z){ const q = z.questions.find(function(x){ return x.id === id; }); if (q) q.img = img; }); if ($('qe')) render(); }, function(err){ api.toast(err && err.message ? err.message : 'That picture could not be read'); });
+  api.pickImage(e.target.files[0]).then(function(img){ edit(function(z){ const q = z.questions.find(function(x){ return x.id === id; }); if (q) q[f] = img; }); if ($('qe')) render(); }, function(err){ api.toast(err && err.message ? err.message : 'That picture could not be read'); });
 }
 function add(qs){
   const free = Q_MAX - list().length; if (free <= 0){ api.toast('A quiz holds up to ' + Q_MAX + ' questions'); return 0; }
@@ -171,7 +171,7 @@ function onClick(e){
   }
   if (a === 'ok') edit(function(z){ const q = z.questions[at]; if ((e.ctrlKey || e.metaKey) && q.type !== 'tf') q.answers[i].ok = !q.answers[i].ok; else q.answers.forEach(function(x, k){ x.ok = k === i; }); });
   else if (a === 'time') edit(function(z){ z.questions[at].time = +t.dataset.v; });
-  else if (a === 'noimg') edit(function(z){ delete z.questions[at].img; });
+  else if (a === 'noimg') edit(function(z){ delete z.questions[at][t.dataset.f]; });
   else if (a === 'up' || a === 'down'){ const to = at + (a === 'up' ? -1 : 1); if (to < 0 || to >= list().length) return; edit(function(z){ const q = z.questions.splice(at, 1)[0]; z.questions.splice(to, 0, q); }); at = to; }
   else if (a === 'dup'){ if (list().length >= Q_MAX) return; edit(function(z){ const c = JSON.parse(JSON.stringify(z.questions[at])); c.id = qid(); z.questions.splice(at + 1, 0, c); }); at++; }
   else if (a === 'del'){ edit(function(z){ z.questions.splice(at, 1); if (!z.questions.length) z.questions.push(newQuestion('choice', fr())); }); at = Math.min(at, list().length - 1); api.toast('Question deleted. Undo brings it back'); }

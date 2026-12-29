@@ -93,7 +93,7 @@ export async function addAsset(file){
 export function assetsOf(decks){
   const out = {};
   decks.forEach(function(d){ d.slides.forEach(function(s){ s.items.forEach(function(it){ if ((it.type === 'image' || it.type === 'video') && ASSET_RE.test(it.props.asset)) out[it.props.asset] = 1; }); });
-    if (d.quiz) d.quiz.questions.forEach(function(q){ if (ASSET_RE.test(q.img || '')) out[q.img] = 1; }); });
+    if (d.quiz) d.quiz.questions.forEach(function(q){ [q.img, q.aimg].forEach(function(a){ if (ASSET_RE.test(a || '')) out[a] = 1; }); }); });
   return Object.keys(out);
 }
 function toDataURL(blob){ return new Promise(function(res){ const f = new FileReader(); f.onload = function(){ res(f.result); }; f.onerror = function(){ res(''); }; f.readAsDataURL(blob); }); }

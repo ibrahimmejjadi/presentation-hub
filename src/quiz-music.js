@@ -1,5 +1,5 @@
-/* The live quiz's music (27 Dec 2026): ten tracks of our own, made for a timer. Each exists in 20, 30
-   and 60 s, with the same speed all along and a warning before the end; other times are cut from them
+/* The live quiz's music (27 Dec 2026): ten tracks of our own, made for a timer. Each exists in 20, 30,
+   45, 60, 90 and 120 s, with the same speed all along and a warning before the end; other times are cut from them
    so that the end of the track is always the end of the question. When a question closes early, the
    music closes too, with its own short ending, as loud as it was and in the same key.
    It plays on the presenter's computer only. src/music-data.json is made by tools/build-music.py;
@@ -21,12 +21,14 @@ function load(key){
   if (!bufs[key]) bufs[key] = files().then(function(d){ return ctx.decodeAudioData(Uint8Array.from(atob(d.sound[key]), function(c){ return c.charCodeAt(0); }).buffer); }).catch(function(e){ delete bufs[key]; throw e; });
   return bufs[key];
 }
-/* Which pieces make a question of T seconds: { len: 20 | 30 | 60, from, at, dur }. */
+/* Which pieces make a question of T seconds: { len, from, at, dur }. Up to two minutes it is one track, or
+   the end of the next longer one; past that, calm parts of the minute come before the two minutes. */
+const LENS = [20, 30, 45, 60, 90, 120], MAX = 120;
 export function pieces(T){
-  if (T <= 60){ const len = [20, 30, 60].find(function(l){ return l >= T; }); return [{ len: len, from: len - T, at: 0, dur: T }]; }
-  const out = [], lead = T - 60;
+  if (T <= MAX){ const len = LENS.find(function(l){ return l >= T; }); return [{ len: len, from: len - T, at: 0, dur: T }]; }
+  const out = [], lead = T - MAX;
   for (let at = 0, d = lead % 30 || 30; at < lead; at += d, d = 30) out.push({ len: 60, from: 30 - d, at: at, dur: d });
-  out.push({ len: 60, from: 0, at: lead, dur: 60 });
+  out.push({ len: MAX, from: 0, at: lead, dur: MAX });
   return out;
 }
 /* The track of question i: its own, or the quiz's; 'auto' takes a different one each time. */
@@ -71,19 +73,29 @@ function play(key, track, T, startAt){
     });
   }).catch(function(){ /* No music for this question: it stays quiet, and is not asked for again. */ });
 }
+/* Tracks whose ending waits for their next beat (seconds), so that it never falls out of rhythm. */
+const BEAT = { '01': .5 };
+function peak(b, from, to){
+  let m = 0; const d = b.getChannelData(0);
+  for (let i = Math.max(0, from * b.sampleRate | 0), z = Math.min(d.length, to * b.sampleRate | 0); i < z; i++) m = Math.max(m, Math.abs(d[i]));
+  return m;
+}
 /* closed: the question is over, so the music ends properly; otherwise it only fades. */
 function stop(closed){
   const me = cur; if (!me) return;
   wanted++; cur = null;
   const t = (Date.now() - me.startAt) / 1000, soon = closed && me.end && me.voices.length && t > .3 && t < me.T - 1.1;
-  let level = 1, rate = 1;
+  let level = 1, rate = 1, wait = 0;
   if (soon){
     const p = pieces(me.T).filter(function(x){ return x.at <= t; }).pop(), s = p.from + t - p.at, k = (me.keys && me.keys[me.track + '-' + p.len]) || [];
     const key = k.filter(function(x){ return x[0] <= s; }).pop(); rate = Math.pow(2, (key ? key[1] : 0) / 12);
     level = Math.min(1, Math.max(.15, power(me.bufs[p.len], s - 1.2, s) / power(me.end, 0, .8)));
+    /* Never a louder hit than the music it closes. */
+    level = Math.min(level, .85 * peak(me.bufs[p.len], s - 1.2, s) / (peak(me.end, 0, me.end.duration) || 1));
+    const b = BEAT[me.track]; if (b) wait = Math.ceil(s / b) * b - s;
   }
-  me.voices.forEach(function(v){ fade(v, soon ? .3 : .5); });
-  if (soon) ending = voice(me.end, level, 0, 0, 0, rate);
+  me.voices.forEach(function(v){ fade(v, soon ? wait + .4 : .5); });
+  if (soon) ending = voice(me.end, level, ctx.currentTime + wait, 0, 0, rate);
 }
 /* The quiz says what should sound now: { key, track, time, opensAt }, or null and why. */
 export function followMusic(want, closed){

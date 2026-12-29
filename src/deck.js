@@ -131,7 +131,7 @@ export function next(){
   if (stepsLeft() <= 0 && view.quiz && view.quiz.enter(view.idx)) return;
   if (stepsLeft() > 0) setStep(view.step + 1); else goTo(view.idx + 1);
 }
-export function prev(){ if (wakeBlack()) return; if (view.quiz && view.quiz.on()) view.quiz.back(); else if (view.step > 0) setStep(view.step - 1); else if (view.idx > 0) goTo(view.idx - 1, 99); }
+export function prev(){ if (wakeBlack()) return; if (view.quiz && view.quiz.on()) view.quiz.prev(); else if (view.step > 0) setStep(view.step - 1); else if (view.idx > 0) goTo(view.idx - 1, 99); }
 /* One item's motion. early: ms taken off its delay (an item shown on a click starts at once). */
 function playOne(el, it, items, early){
   const gp = groupPivot(el, it, items), a = early ? Object.assign({}, it.anim, { delay: Math.max(0, (it.anim.delay || 0) - early) }) : it.anim;

@@ -64,7 +64,7 @@ answer: true
 ## What it does
 
 - **53 live 3D objects** (heart, engine, solar eclipse, black hole, water cycle, rocket, DNA, volcano, globe, network, padlock, gears, scales, molecule...) with your own labels, colors, speed and angle
-- **A live quiz with phones**: write questions, put a quiz stop after any slide, and the audience answers on their phones by scanning a code. No app or account for them. Over the internet, or on the same Wi-Fi with no internet (Windows app). With a timer, points, a ranking, ten music tracks, and a Powers mode to make it a game
+- **A live quiz with phones**: write questions, put a quiz stop after any slide, and the audience answers on their phones by scanning a code. No app or account for them. Over the internet, or on the same Wi-Fi with no internet (Windows app). With a timer, points, a ranking, ten music tracks, and a Powers mode to make it a game. Go back to earlier questions, and show a picture or GIF with the question and another with the answer
 - **Your own labels** on any 3D object, icon or picture: name a part, drag the dot and the words where you want, six looks and your own saved styles
 - **Any of the 348 icons in 3D**: pick an icon, make it a solid object that moves
 - **Updates itself** (Windows): click *Check for updates* at the bottom of the home page, then *Update now*. The Setup and the portable version both do it, and your decks stay

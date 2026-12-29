@@ -1,8 +1,10 @@
 /* The live quiz on the big screen (part 1, 26 Dec 2026). The rules are in quiz.js; this file shows
    them on the stage, over the slides, and moves between slides and questions.
    - A stop after a slide: Next opens the quiz there, and at its end goes on to the next slide.
-   - Back or Esc returns to the slide at any time: the question's clock waits, the scores are kept,
-     and Next comes back to the same place. Q (or the Quiz button) opens the quiz from any slide.
+   - Back shows the questions already played again, one by one, without changing any score; Next comes
+     forward to where the game was. Before the first question, Back goes to the slide.
+   - Esc returns to the slide at any time: the question's clock waits, the scores are kept, and Next
+     comes back to the same place. Q (or the Quiz button) opens the quiz from any slide.
    - Played alone from the hub: the whole quiz, then back to the hub.
    - With presenter view this window runs the game; the projector only draws what it is sent.
    - Without players it still works: question, clock, answer (the class raises hands).
@@ -11,7 +13,7 @@ import { $ } from './util.js';
 import { view } from './view.js';
 import { goTo, leaveDeck, openDeck } from './deck.js';
 import { themeStyle } from './slide-render.js';
-import { assetURL } from './assets.js';
+import { assetURL, assetBlob } from './assets.js';
 import { esc } from './store.js';
 import { AUDIENCE } from './presenter.js';
 import { createGame, playable, stopRanges } from './quiz.js';
@@ -21,10 +23,10 @@ import { POWERS, powerIcon } from './quiz-powers.js';
 import { RELAY, onlineRoom } from './quiz-online.js';
 
 const TX = {
-  FR: { quiz: 'Quiz', ready: 'Prêts ?', again: 'Le quiz continue', qs: function(n){ return n + (n > 1 ? ' questions' : ' question'); }, start: 'Suivant pour commencer', q: 'Question', soon: 'Lisez bien la question…', of: function(a, n){ return a + ' / ' + n + ' ont répondu'; },
-    scan: 'Rejoignez avec votre téléphone', wifi: 'Même Wi-Fi que cet ordinateur. Scannez le code, ou ouvrez l’adresse :', code: 'Code', nonet: 'Connectez l’ordinateur au Wi-Fi pour les téléphones.', desktop: 'Les téléphones rejoignent dans l’application Windows.', web: 'Avec n’importe quelle connexion. Scannez le code, ou ouvrez l’adresse :', linking: 'Connexion pour les téléphones…', byWifi: 'Sans internet : même Wi-Fi', byWeb: 'Par internet', other: 'Autre réseau', tally: function(r, w, n){ return r + (r > 1 ? ' bonnes réponses' : ' bonne réponse') + ' · ' + w + (w > 1 ? ' fausses' : ' fausse') + (n ? ' · ' + n + ' sans réponse' : ''); }, sound: 'Musique', next: 'Suivant', stop: 'Terminer', rank: 'Classement', final: 'Classement final', pl: function(n){ return n + (n > 1 ? ' joueurs' : ' joueur'); }, held: 'Une partie est déjà commencée', cont: 'Suivant pour continuer', over: 'Recommencer à zéro', newc: 'Nouvelle classe', classic: 'Classique', withp: 'Pouvoirs', earn: 'Un nouveau pouvoir toutes les 2 réponses', zero: 'Personne n’a encore de points', bots: 'Essayer avec 12 joueurs fictifs', nobots: 'Retirer les joueurs fictifs', out: 'Retirer ce joueur', done: 'Le quiz est terminé', more: function(n){ return 'et ' + n + (n > 1 ? ' autres' : ' autre'); } },
-  EN: { quiz: 'Quiz', ready: 'Ready?', again: 'The quiz goes on', qs: function(n){ return n + (n === 1 ? ' question' : ' questions'); }, start: 'Next to start', q: 'Question', soon: 'Read the question…', of: function(a, n){ return a + ' of ' + n + ' answered'; },
-    scan: 'Join with your phone', wifi: 'Same Wi-Fi as this computer. Scan the code, or open the address:', code: 'Code', nonet: 'Connect the computer to Wi-Fi for the phones.', desktop: 'Phones join in the Windows app.', web: 'From any connection. Scan the code, or open the address:', linking: 'Connecting for the phones…', byWifi: 'No internet: same Wi-Fi', byWeb: 'Over the internet', other: 'Other network', tally: function(r, w, n){ return r + ' right · ' + w + ' wrong' + (n ? ' · ' + n + ' did not answer' : ''); }, sound: 'Music', next: 'Next', stop: 'Finish', rank: 'Ranking', final: 'Final ranking', pl: function(n){ return n + (n === 1 ? ' player' : ' players'); }, held: 'A game is already started', cont: 'Next to continue', over: 'Start over', newc: 'New class', classic: 'Classic', withp: 'Powers', earn: 'A new power after every 2 answers', zero: 'Nobody has points yet', bots: 'Try with 12 pretend players', nobots: 'Remove pretend players', out: 'Remove this player', done: 'The quiz is over', more: function(n){ return 'and ' + n + (n === 1 ? ' other' : ' others'); } }
+  FR: { quiz: 'Quiz', ready: 'Prêts ?', again: 'Le quiz continue', qs: function(n){ return n + (n > 1 ? ' questions' : ' question'); }, start: 'Suivant pour commencer', q: 'Question', soon: 'Lisez bien la question…', of: function(a, n){ return [[n, n > 1 ? 'joueurs' : 'joueur'], [a, a > 1 ? 'ont répondu' : 'a répondu'], [n - a, n - a > 1 ? 'restants' : 'restant']]; },
+    scan: 'Rejoignez avec votre téléphone', wifi: 'Même Wi-Fi que cet ordinateur. Scannez le code, ou ouvrez l’adresse :', code: 'Code', nonet: 'Connectez l’ordinateur au Wi-Fi pour les téléphones.', desktop: 'Les téléphones rejoignent dans l’application Windows.', web: 'Avec n’importe quelle connexion. Scannez le code, ou ouvrez l’adresse :', linking: 'Connexion pour les téléphones…', byWifi: 'Sans internet : même Wi-Fi', byWeb: 'Par internet', other: 'Autre réseau', tally: function(r, w, n){ return r + (r > 1 ? ' bonnes réponses' : ' bonne réponse') + ' · ' + w + (w > 1 ? ' fausses' : ' fausse') + (n ? ' · ' + n + ' sans réponse' : ''); }, sound: 'Musique', next: 'Suivant', prev: 'Précédent', played: 'déjà jouée', stop: 'Terminer', rank: 'Classement', final: 'Classement final', pl: function(n){ return n + (n > 1 ? ' joueurs' : ' joueur'); }, held: 'Une partie est déjà commencée', cont: 'Suivant pour continuer', over: 'Recommencer à zéro', newc: 'Nouvelle classe', classic: 'Classique', withp: 'Pouvoirs', earn: 'Un nouveau pouvoir toutes les 2 réponses', zero: 'Personne n’a encore de points', bots: 'Essayer avec 12 joueurs fictifs', nobots: 'Retirer les joueurs fictifs', out: 'Retirer ce joueur', done: 'Le quiz est terminé', more: function(n){ return 'et ' + n + (n > 1 ? ' autres' : ' autre'); } },
+  EN: { quiz: 'Quiz', ready: 'Ready?', again: 'The quiz goes on', qs: function(n){ return n + (n === 1 ? ' question' : ' questions'); }, start: 'Next to start', q: 'Question', soon: 'Read the question…', of: function(a, n){ return [[n, n === 1 ? 'player' : 'players'], [a, 'answered'], [n - a, 'left']]; },
+    scan: 'Join with your phone', wifi: 'Same Wi-Fi as this computer. Scan the code, or open the address:', code: 'Code', nonet: 'Connect the computer to Wi-Fi for the phones.', desktop: 'Phones join in the Windows app.', web: 'From any connection. Scan the code, or open the address:', linking: 'Connecting for the phones…', byWifi: 'No internet: same Wi-Fi', byWeb: 'Over the internet', other: 'Other network', tally: function(r, w, n){ return r + ' right · ' + w + ' wrong' + (n ? ' · ' + n + ' did not answer' : ''); }, sound: 'Music', next: 'Next', prev: 'Back', played: 'already played', stop: 'Finish', rank: 'Ranking', final: 'Final ranking', pl: function(n){ return n + (n === 1 ? ' player' : ' players'); }, held: 'A game is already started', cont: 'Next to continue', over: 'Start over', newc: 'New class', classic: 'Classic', withp: 'Powers', earn: 'A new power after every 2 answers', zero: 'Nobody has points yet', bots: 'Try with 12 pretend players', nobots: 'Remove pretend players', out: 'Remove this player', done: 'The quiz is over', more: function(n){ return 'and ' + n + (n === 1 ? ' other' : ' others'); } }
 };
 const LET = 'ABCD', TICK = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 12.5l5 5L20 7" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* pv: the deck whose question the editor is previewing. */
@@ -37,6 +39,8 @@ const tx = function(){ const d = deckNow(); return TX[d && d.lang === 'EN' ? 'EN
 /* goAt: when the screen moves on by itself. */
 const AFTER_ANSWER = 6000, WITH_WHY = 9000, AFTER_RANK = 5000;
 let goAt = 0, movedAt = 0, game = null, key = '', old = false, on = false, asking = false, stop = null, timer = 0, bots = [], plan = [], drawn = '', shown = null;
+/* look: the question being shown again (Back), or -1. */
+let look = -1;
 
 /* ================= Which questions, when ================= */
 function fresh(){
@@ -56,7 +60,7 @@ function due(i){
 }
 function open(r, more){
   stop = Object.assign({ from: r.from, to: r.to, slide: view.idx, ended: false }, more);
-  on = true; goAt = 0;
+  on = true; goAt = 0; look = -1;
   startPhones(); asking = old && begun(); old = false;
   const g = game.g, inside = g.q >= r.from && g.q < r.to;
   if (g.heldAt && inside) game.resume(Date.now());
@@ -74,9 +78,19 @@ function ask(){
   if (game.g.mode === 'powers') bots.forEach(function(b){ const s = game.forPlayer(b.id), h = (s.hand || []).filter(function(k){ return k !== 'half'; }); if (h.length && Math.random() < .55) game.arm(b.id, h[0]); });
   return true;
 }
+/* The questions already played that Back can show, before the one on the screen. */
+function seen(){ const g = game.g, end = g.phase === 'ranking' ? g.q + 1 : g.q, l = []; for (let i = stop.from; i < Math.min(end, stop.to); i++) if (g.past[i]) l.push(i); return l; }
+function live(){ if (look < 0) return; look = -1; goAt = 0; movedAt = Date.now(); game.resume(movedAt); }
+function prev(){
+  if (AUDIENCE || !on) return;
+  const g = game.g, l = asking || g.phase === 'lobby' ? [] : seen().filter(function(i){ return look < 0 || i < look; });
+  if (!l.length){ if (look < 0 && !stop.alone) back(); return; }
+  look = l[l.length - 1]; goAt = 0; game.hold(Date.now()); draw();
+}
 function next(self){
   if (AUDIENCE || !on) return;
   const g = game.g, now = Date.now();
+  if (look >= 0){ const l = seen().filter(function(i){ return i > look; }); if (l.length) look = l[0]; else live(); draw(); return; }
   /* A press too many never burns a question: nothing while it is being read, nor just as the screen moved by itself. */
   if (self !== true && !asking && (now - movedAt < 800 || (g.phase === 'question' && now < g.opensAt))) return;
   movedAt = now;
@@ -89,6 +103,7 @@ function next(self){
 }
 /* Finish: this round ends now, on the ranking. */
 function endNow(){
+  live();
   /* A question nobody answered yet stays to be played; a second press goes on to the slides. */
   if (game.g.phase === 'question' && game.answered()) game.close();
   if (!game.size() || game.g.phase === 'lobby' || (stop.ended && game.g.phase === 'ranking')) return finish();
@@ -97,7 +112,7 @@ function endNow(){
 /* By itself: after the answer comes the ranking, then the next question. The last ranking of a round
    waits for Next, and so does everything when nobody plays on a phone (you explain at your pace). */
 function auto(){
-  const g = game.g, goes = view.cur.quiz.auto !== false && !asking && game.size() && (g.phase === 'answer' || (g.phase === 'ranking' && !stop.ended && nextIn(stop) >= 0));
+  const g = game.g, goes = view.cur.quiz.auto !== false && !asking && look < 0 && game.size() && (g.phase === 'answer' || (g.phase === 'ranking' && !stop.ended && nextIn(stop) >= 0));
   if (!goes){ goAt = 0; return; }
   if (!goAt) goAt = Date.now() + (g.phase === 'ranking' ? AFTER_RANK : game.list[g.q].why ? WITH_WHY : AFTER_ANSWER);
   else if (Date.now() >= goAt){ goAt = 0; movedAt = Date.now(); next(true); }
@@ -120,7 +135,7 @@ function hide(){
   if (!on) return;
   if (!AUDIENCE && game) game.hold(Date.now());
   if (!AUDIENCE) followMusic(null, false);
-  on = false; asking = false; drawn = ''; shown = null; clearInterval(timer); timer = 0;
+  on = false; asking = false; look = -1; drawn = ''; shown = null; clearInterval(timer); timer = 0;
   document.body.classList.remove('quizzing'); const el = $('qz'); if (el) el.remove();
   push();
   if (!AUDIENCE && view.pv && view.pv.quiz) view.pv.quiz(null);
@@ -173,7 +188,7 @@ function push(end){
   phones.forEach(function(link, id){
     const s = end || !game ? { phase: 'end' } : game.forPlayer(id);
     s.lang = d && d.lang === 'EN' ? 'EN' : 'FR';
-    if (!end){ s.away = !on; if (s.phase === 'question'){ s.wait = Math.max(0, s.opensAt - now); s.left = Math.max(0, s.endsAt - now); delete s.opensAt; delete s.endsAt; } }
+    if (!end){ s.away = !on || (look >= 0 && s.phase === 'question'); if (s.phase === 'question'){ s.wait = Math.max(0, s.opensAt - now); s.left = Math.max(0, s.endsAt - now); delete s.opensAt; delete s.endsAt; } }
     (link === WEB ? web : near)[id] = s;
   });
   if (WEB) WEB.send(web);
@@ -214,11 +229,15 @@ function joinInfo(){
 /* ================= What the screen shows ================= */
 /* A plain object, the same for this window and the projector. */
 function screen(){
+  if (look >= 0){
+    const p = game.g.past[look], x = game.list[look];
+    return { phase: 'answer', review: true, i: look, at: look - stop.from + 1, n: stop.to - stop.from, size: p.size, text: x.text, img: x.img || '', aimg: x.aimg || '', answers: x.answers.map(function(a){ return a.t; }), right: x.answers.map(function(a){ return !!a.ok; }), counts: p.counts, tally: p.tally, used: game.g.mode === 'powers' ? p.used : null, why: x.why || '' };
+  }
   const g = game.g, q = game.list[g.q], names = game.names(), s = { phase: asking ? 'held' : g.phase, size: names.length, over: !!stop.over, n: game.list.slice(stop.from, stop.to).filter(function(x, i){ return asking || g.phase !== 'lobby' || !g.done[stop.from + i]; }).length, first: !Object.keys(g.done).length };
   if (s.phase === 'lobby' || s.phase === 'held') s.names = names.slice(-60).reverse();   // the newest first: everyone sees their name arrive
   if ((PH || WEB) && s.phase === 'lobby'){ const j = joinInfo(); if (j) s.join = j; else if (net) s.nonet = true; }
   if (s.phase === 'question' || s.phase === 'answer'){
-    s.i = g.q; s.at = g.q - stop.from + 1; s.text = q.text; s.img = q.img || ''; s.answers = q.answers.map(function(a){ return a.t; }); s.time = q.time; s.answered = game.answered(); s.here = game.here();
+    s.i = g.q; s.at = g.q - stop.from + 1; s.text = q.text; s.img = q.img || ''; if (s.phase === 'answer') s.aimg = q.aimg || ''; s.answers = q.answers.map(function(a){ return a.t; }); s.time = q.time; s.answered = game.answered(); s.here = game.here();
     if (s.phase === 'question'){ s.opensAt = g.opensAt; s.endsAt = g.endsAt; }
     else { s.right = q.answers.map(function(a){ return !!a.ok; }); s.counts = game.counts(); s.why = q.why || ''; s.tally = game.tally(); }
   }
@@ -229,12 +248,12 @@ function screen(){
 }
 /* For the person presenting only (presenter view, in place of the notes). */
 function secret(){
-  const g = game.g, q = game.list[g.phase === 'lobby' ? nextIn(stop) : g.q]; if (!q || g.phase === 'ranking') return '';
+  const g = game.g, q = game.list[look >= 0 ? look : g.phase === 'lobby' ? nextIn(stop) : g.q]; if (!q || (look < 0 && g.phase === 'ranking')) return '';
   return (g.phase === 'lobby' ? 'First question: ' + q.text + '\n\n' : '') + 'Right answer: ' + q.answers.map(function(a, i){ return a.ok ? LET[i] + '. ' + a.t : ''; }).filter(Boolean).join(' / ') + (q.why ? '\n\n' + q.why : '');
 }
 function draw(){
   if (!on) return;
-  const s = screen(); paint(s);
+  const s = screen(); s.back = look >= 0 ? seen()[0] < look : !asking && game.g.phase !== 'lobby' && (seen().length > 0 || !stop.alone); paint(s);
   if (view.pv && view.pv.quiz) view.pv.quiz(s, secret());
   push();
 }
@@ -272,21 +291,23 @@ function html(s){
   const L = tx(), title = '<p class="qz-eb">' + esc(deckNow().title) + '</p>';
   const chips = function(){ return s.names.length ? '<div class="qz-names' + (s.size > 14 ? ' many' : '') + '">' + s.names.map(function(p){ return '<button type="button" data-qz="out" data-id="' + esc(p.id) + '"' + (p.gone ? ' class="gone"' : '') + ' title="' + L.out + '">' + esc(p.name) + '</button>'; }).join('') + (s.size > s.names.length ? '<span>' + L.more(s.size - s.names.length) + '</span>' : '') + '</div>' : ''; };
   const act = function(a, t){ return AUDIENCE ? '' : '<button type="button" class="qz-btn" data-qz="' + a + '">' + t + '</button>'; };
-  const ctl = AUDIENCE || s.preview ? '' : '<div class="qz-ctl">' + soundHTML(L) + '<button type="button" data-qz="next">' + L.next + ' →</button><button type="button" data-qz="end">' + L.stop + '</button></div>';
+  const ctl = AUDIENCE || s.preview ? '' : '<div class="qz-ctl">' + soundHTML(L) + (s.back ? '<button type="button" data-qz="prev">← ' + L.prev + '</button>' : '') + '<button type="button" data-qz="next">' + L.next + ' →</button><button type="button" data-qz="end">' + L.stop + '</button></div>';
   if (s.phase === 'held') return title + '<h1>' + (s.over ? L.done : L.held) + '</h1><p class="qz-sub">' + L.pl(s.size) + '</p><div class="qz-foot"><span>' + L.cont + '</span>' + act('newclass', L.newc) + act('again', L.over) + '</div>';
   if (s.phase === 'lobby') return (s.join ? '<div class="qz-joinside"></div>' : '') + title + '<h1>' + (s.first ? L.ready : L.again) + '</h1><p class="qz-sub">' + L.qs(s.n) + (s.size ? ' · ' + L.pl(s.size) : '') + '</p>' + chips() +
     joinHTML(s, L) + modeHTML(s, L) +
     '<div class="qz-foot"><span>' + L.start + (!s.join && !AUDIENCE && !PH && !WEB ? ' · ' + L.desktop : '') + '</span>' + (bots.length ? act('nobots', L.nobots) : act('bots', L.bots)) + (s.first ? '' : act('newclass', L.newc) + act('again', L.over)) + '</div>';
   const url = s.img ? assetURL(s.img) : '', pic = url ? '<div class="qz-pic"><img src="' + url + '" alt=""></div>' : '';
+  /* The answer's own picture: its src is given in paint(), so that a GIF starts from its first frame. */
+  const sol = s.aimg && assetURL(s.aimg) ? '<div class="qz-pic"><img data-fresh="' + s.aimg + '" alt=""></div>' : '';
   if (s.phase === 'question') return '<div class="qz-top"><span>' + L.q + ' ' + s.at + ' / ' + s.n + '</span><span id="qz-done"></span><span class="qz-num" id="qz-num"></span></div>' +
     '<div class="qz-q"><h2 style="font-size:' + big(s.text, 84, 66, 52) + 'px">' + text(s.text) + '</h2>' + pic + '</div><p class="qz-soon">' + L.soon + '</p>' + tiles(s) + '<div class="qz-bar"><i id="qz-bar"></i></div>' + ctl;
   if (s.phase === 'answer'){
-    const why = s.why ? '<p class="qz-why">' + esc(s.why) + '</p>' : '', head = '<div class="qz-q"><h2 style="font-size:' + big(s.text, 66, 54, 44) + 'px">' + text(s.text) + '</h2>' + (s.size ? '' : pic) + '</div>';
+    const why = s.why ? '<p class="qz-why">' + esc(s.why) + '</p>' : '', head = (s.review ? '<div class="qz-top"><span>' + L.q + ' ' + s.at + ' / ' + s.n + ' · ' + L.played + '</span></div>' : '') + '<div class="qz-q"><h2 style="font-size:' + big(s.text, 66, 54, 44) + 'px">' + text(s.text) + '</h2>' + (s.size ? '' : sol || pic) + '</div>';
     if (!s.size) return head + tiles(s) + why + ctl;
-    const top = Math.max.apply(null, s.counts.concat(1)), wide = s.answers.some(function(a){ return a.length > 40; }), tall = wide ? 190 : 300;
-    return head + '<div class="qz-bars' + (wide ? ' wide' : '') + '">' + s.answers.map(function(a, i){
+    const top = Math.max.apply(null, s.counts.concat(1)), wide = !!sol || s.answers.some(function(a){ return a.length > 40; }), tall = sol ? 170 : wide ? 190 : 300;
+    return head + (sol ? '<div class="qz-mid">' : '') + '<div class="qz-bars' + (wide ? ' wide' : '') + '">' + s.answers.map(function(a, i){
       return '<div class="' + (s.right[i] ? 'ok' : 'no') + '"><div class="v" style="height:' + (tall + 100) + 'px"><em>' + s.counts[i] + '</em><i class="c' + i + '" style="height:' + Math.round(8 + tall * s.counts[i] / top) + 'px"></i></div><p><b>' + LET[i] + '</b> ' + esc(a) + (s.right[i] ? TICK : '') + '</p></div>';
-    }).join('') + '</div><p class="qz-tally">' + L.tally(s.tally.right, s.tally.wrong, s.tally.none) + (s.used && Object.keys(s.used).length ? '<span class="qz-used">' + Object.keys(s.used).map(function(k){ return '<span title="' + esc(pname(k)) + '">' + powerIcon(k) + s.used[k] + '</span>'; }).join('') + '</span>' : '') + '</p>' + why + ctl;
+    }).join('') + '</div>' + (sol ? sol + '</div>' : '') + '<p class="qz-tally">' + L.tally(s.tally.right, s.tally.wrong, s.tally.none) + (s.used && Object.keys(s.used).length ? '<span class="qz-used">' + Object.keys(s.used).map(function(k){ return '<span title="' + esc(pname(k)) + '">' + powerIcon(k) + s.used[k] + '</span>'; }).join('') + '</span>' : '') + '</p>' + why + ctl;
   }
   if (!s.rank.length) return title + '<h1>' + (s.final ? L.done : L.rank) + '</h1>' + (s.size ? '<p class="qz-sub">' + L.zero + '</p>' : '') + '<div class="qz-foot"><span></span>' + act('again', L.over) + '</div>' + ctl;
   return title + '<h1 class="s">' + (s.final ? L.final : L.rank) + '</h1><div class="qz-rank">' + s.rank.map(function(p, i){ return '<div class="' + (p.place === 1 ? 'first' : '') + '" style="animation-delay:' + (s.rank.length - 1 - i) * .16 + 's"><b>' + p.place + '</b><span>' + esc(p.name) + '</span>' + (p.used ? '<i title="' + esc(pname(p.used)) + '">' + powerIcon(p.used) + '</i>' : '') + '<em>' + p.score + '</em></div>'; }).join('') + '</div>' +
@@ -309,9 +330,19 @@ function paint(s){
   /* The quiz is its own screen: the bands above and below the stage take its color too. */
   document.body.style.setProperty('--qz-room', view.cur.theme.bg);
   document.body.style.setProperty('--qz-accent', view.cur.theme.accent);
-  const k = JSON.stringify([s.mode, s.powers, s.join, s.nonet, s.phase, s.i, s.names, s.over, s.phase === 'lobby' || s.phase === 'held' ? s.size : s.size > 0 && s.phase === 'answer', s.rank, bots.length > 0, s.more]);
-  if (k !== drawn){ const same = drawn && JSON.parse(drawn)[4] === s.phase && s.phase === 'lobby'; drawn = k; el.className = 'qz qz-' + s.phase + (same ? ' still' : '') + (s.join && !s.join.wait && s.phase === 'lobby' ? ' has-join' : ''); el.setAttribute('style', themeStyle(view.cur.theme)); el.innerHTML = '<div class="qz-in">' + html(s) + '</div>'; }
+  const k = JSON.stringify([s.mode, s.powers, s.join, s.nonet, s.phase, s.i, s.names, s.over, s.phase === 'lobby' || s.phase === 'held' ? s.size : s.size > 0 && s.phase === 'answer', s.rank, bots.length > 0, s.more, s.review, s.back]);
+  if (k !== drawn){ const same = drawn && JSON.parse(drawn)[4] === s.phase && s.phase === 'lobby'; drawn = k; el.className = 'qz qz-' + s.phase + (same ? ' still' : '') + (s.join && !s.join.wait && s.phase === 'lobby' ? ' has-join' : ''); el.setAttribute('style', themeStyle(view.cur.theme)); el.innerHTML = '<div class="qz-in">' + html(s) + '</div>'; freshen(el); }
   clock();
+}
+/* The same address would go on with the GIF where another copy of it is; a new one starts it at the beginning. */
+function freshen(el){
+  el.querySelectorAll('img[data-fresh]').forEach(function(img){
+    const id = img.dataset.fresh;
+    assetBlob(id).then(function(v){
+      if (!v){ img.src = assetURL(id); return; }
+      const u = URL.createObjectURL(v.blob); img.onload = img.onerror = function(){ URL.revokeObjectURL(u); }; img.src = u;
+    });
+  });
 }
 function clock(){
   const s = shown, el = $('qz'); if (!on || !s || !el || s.phase !== 'question') return;
@@ -319,7 +350,9 @@ function clock(){
   el.classList.toggle('wait', wait);
   $('qz-num').textContent = Math.ceil((wait ? s.opensAt - now : left) / 1000);
   $('qz-bar').style.transform = 'scaleX(' + (wait ? 1 : left / (s.time * 1000)) + ')';
-  $('qz-done').textContent = s.size ? tx().of(s.answered, s.here) : '';
+  /* Players, how many answered, how many are left. */
+  const c = s.size ? tx().of(s.answered, s.here).map(function(x){ return '<b>' + x[0] + '</b> ' + x[1]; }).join('</i><i>') : '', box = $('qz-done');
+  if (box.dataset.v !== c){ box.dataset.v = c; box.innerHTML = c ? '<i>' + c + '</i>' : ''; }
 }
 const NAMES = ['Salma', 'Youssef', 'Nora', 'Karim', 'Hiba', 'Omar', 'Lina', 'Adam', 'Sara', 'Yassine', 'Ines', 'Rayan'];
 function onAct(e){
@@ -332,6 +365,7 @@ function onAct(e){
   if (a === 'net'){ netAt++; return draw(); }
   if (a === 'way'){ way = way === 'web' ? 'wifi' : 'web'; return draw(); }
   if (a === 'next') return next();
+  if (a === 'prev') return prev();
   if (a === 'end') return endNow();
   if (a === 'bots'){ bots = NAMES.map(function(n, i){ return { id: 'bot-' + Date.now().toString(36) + i, skill: .35 + Math.random() * .5, name: n }; }); bots.forEach(function(x){ game.join(x.id, x.name); }); }
   else if (a === 'nobots'){ bots.forEach(function(x){ game.remove(x.id); }); bots = []; plan = []; }
@@ -344,7 +378,7 @@ function onAct(e){
 /* ================= Hooks (deck.js, presenter.js, the hub) ================= */
 view.quiz = {
   on: function(){ return on; },
-  next: next, back: back,
+  next: next, prev: prev, back: back,
   /* Next on a slide: true when a stop opened instead of the next slide. */
   enter: function(i){
     const r = due(i); if (r){ open(r); return true; }
