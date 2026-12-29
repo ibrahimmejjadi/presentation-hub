@@ -31,6 +31,8 @@ function normQuestion(q){
   while (o.answers.length < 2) o.answers.push({ t: '', ok: false });
   if (q.why) o.why = str(q.why, WHY_MAX);
   if (okId(q.img)) o.img = q.img;
+  /* A second picture, shown with the answer. */
+  if (okId(q.aimg)) o.aimg = q.aimg;
   if (q.music === 'off' || isTrack(q.music)) o.music = q.music;
   return o;
 }
@@ -120,7 +122,7 @@ export function createGame(quiz, opt){
   opt = opt || {};
   const list = playable(quiz), players = {}, banned = {}, order = [];
   const rnd = opt.random || Math.random; let deck = [];
-  const g = { mode: 'classic', speed: quiz.speed !== false, phase: 'lobby', q: -1, turn: 0, done: {}, opensAt: 0, endsAt: 0, heldAt: 0, grace: GRACE };
+  const g = { mode: 'classic', speed: quiz.speed !== false, phase: 'lobby', q: -1, turn: 0, done: {}, past: {}, opensAt: 0, endsAt: 0, heldAt: 0, grace: GRACE };
   /* The mode is chosen on the first page; it stays once a question was played. */
   function setMode(mode, powers){
     if (Object.keys(g.done).length || g.phase === 'question') return false;
@@ -192,6 +194,8 @@ export function createGame(quiz, opt){
     if (g.mode === 'powers') playPowers(before);
     order.forEach(function(id){ const p = players[id]; p.last.pts = Math.max(p.last.pts, -p.score); p.score += p.last.pts; });
     g.phase = 'answer'; g.done[g.q] = true; g.heldAt = 0;
+    /* Kept so that you can come back to this question later. */
+    g.past[g.q] = { counts: counts(), tally: tally(), used: usedNow(), size: order.length };
     return true;
   }
   /* Powers change p.last.pts only. before: the ranking before this question. A power that finds nobody
@@ -259,6 +263,8 @@ export function createGame(quiz, opt){
   function counts(){ const q = list[g.q], c = q ? q.answers.map(function(){ return 0; }) : []; order.forEach(function(id){ const p = players[id]; if (p.pick) c[p.pick.a]++; }); return c; }
   /* After a question: how many were right, wrong, or gave no answer. */
   function tally(){ const t = { right: 0, wrong: 0, none: 0 }; order.forEach(function(id){ const l = players[id].last; if (!l) return; if (l.ok) t.right++; else if (!l.none) t.wrong++; else if (!players[id].gone) t.none++; }); return t; }
+  /* How many used each power in the last question. */
+  function usedNow(){ const n = {}; order.forEach(function(id){ const l = players[id].last; if (l && l.used) n[l.used] = (n[l.used] || 0) + 1; }); return n; }
   /* Who counts for the question on the screen: those present, and those who answered before leaving. */
   function here(){ return order.filter(function(id){ return !players[id].gone || players[id].pick; }).length; }
   function answered(){ return order.filter(function(id){ return players[id].pick; }).length; }
@@ -277,8 +283,7 @@ export function createGame(quiz, opt){
   }
   return { g: g, list: list, join: join, leave: leave, remove: remove, ask: ask, answer: answer, close: close, tick: tick, hold: hold, resume: resume,
     arm: arm, setMode: setMode, powers: function(){ return deck.slice(); },
-    /* How many used each power in the last question. */
-    usedNow: function(){ const n = {}; order.forEach(function(id){ const l = players[id].last; if (l && l.used) n[l.used] = (n[l.used] || 0) + 1; }); return n; },
+    usedNow: usedNow,
     has: function(id){ return !!players[id]; }, ranking: ranking, counts: counts, tally: tally, answered: answered, here: here, forPlayer: forPlayer, showRanking: function(){ g.phase = 'ranking'; },
     names: function(){ return order.map(function(id){ return { id: id, name: players[id].name, gone: players[id].gone }; }); }, size: function(){ return order.length; } };
 }
