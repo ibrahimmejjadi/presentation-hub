@@ -14,7 +14,7 @@ import { $, tick, wait } from './util.js';
 import { layout, prepare3D, startLoop, initialScene, sceneKeys } from './engine.js';
 import { renderHub } from './hub.js';
 import { prebuildDecks, route, openDeck } from './deck.js';
-import { loadLocal, initStore } from './store.js';
+import { loadLocal, initStore, splitQuizzes } from './store.js';
 import { seedDecks } from './kit.js';
 import { loadAssets } from './assets.js';
 import { initLogo } from './logo.js';
@@ -58,6 +58,7 @@ async function boot(){
   await prepare3D(step, tick);
   await loadAssets();
   loadLocal();
+  splitQuizzes();
   await seedDecks();
   renderHub(); renderLibrary();
   prebuildDecks();

@@ -2,7 +2,8 @@
    Nothing here touches the page, so the same rules serve the big screen, the phones and the tests.
 
    In a deck:
-     deck.quiz   { speed, questions: [{ id, type: 'choice' | 'tf', text, answers: [{ t, ok }], time, why, img }] }
+     A quiz lives in its own item (deck.quizOnly); a presentation only names it (deck.quizRef).
+   deck.quiz   { speed, questions: [{ id, type: 'choice' | 'tf', text, answers: [{ t, ok }], time, why, img }] }
      slide.quiz  { n }   a stop after this slide: play the next n questions (0: all that are left)
    Stops take the questions in order: the first stop the first ones, the next stop goes on from there.
    Unfinished questions are kept while writing, but never played (playable()). */
@@ -23,6 +24,13 @@ export function newQuestion(type, fr){
   return type === 'tf' ? { id: qid(), type: 'tf', text: '', time: 20, answers: [{ t: fr ? 'Vrai' : 'True', ok: true }, { t: fr ? 'Faux' : 'False', ok: false }] }
     : { id: qid(), type: 'choice', text: '', time: 20, answers: [{ t: '', ok: true }, { t: '', ok: false }, { t: '', ok: false }, { t: '', ok: false }] };
 }
+/* A part of your own music is named by its stored id (assets.js). */
+const isClip = function(t){ return typeof t === 'string' && /^a[0-9a-f]{8,64}$/.test(t); };
+export const CLIPS_MAX = 12;
+function normClips(l){
+  const seen = {};
+  return (Array.isArray(l) ? l : []).filter(function(c){ return c && isClip(c.id) && !seen[c.id] && (seen[c.id] = 1); }).slice(0, CLIPS_MAX).map(function(c){ return { id: c.id, name: str(c.name, 30).trim() || 'My music', dur: clamp(+c.dur || 10, 1, 120) }; });
+}
 function normQuestion(q){
   if (!q || typeof q !== 'object') return null;
   const type = q.type === 'tf' ? 'tf' : 'choice';
@@ -33,7 +41,7 @@ function normQuestion(q){
   if (okId(q.img)) o.img = q.img;
   /* A second picture, shown with the answer. */
   if (okId(q.aimg)) o.aimg = q.aimg;
-  if (q.music === 'off' || isTrack(q.music)) o.music = q.music;
+  if (q.music === 'off' || isTrack(q.music) || isClip(q.music)) o.music = q.music;
   return o;
 }
 export function normQuiz(z){
@@ -41,7 +49,19 @@ export function normQuiz(z){
   const seen = {}, list = z.questions.slice(0, Q_MAX).map(normQuestion).filter(Boolean);
   list.forEach(function(q){ if (seen[q.id]) q.id = qid(); seen[q.id] = 1; });
   const powers = Array.isArray(z.powers) ? POWER_IDS.filter(function(p){ return z.powers.indexOf(p) >= 0; }) : POWERS_ON;
-  return list.length ? { mode: z.mode === 'powers' ? 'powers' : 'classic', powers: powers.slice(), speed: z.speed !== false, auto: z.auto !== false, music: z.music === 'off' || isTrack(z.music) ? z.music : 'auto', questions: list } : null;
+  if (!list.length) return null;
+  const out = { mode: z.mode === 'powers' ? 'powers' : 'classic', powers: powers.slice(), speed: z.speed !== false, auto: z.auto !== false, music: z.music === 'off' || isTrack(z.music) || isClip(z.music) ? z.music : 'auto', questions: list };
+  const clips = normClips(z.clips); if (clips.length) out.clips = clips;
+  return out;
+}
+/* The quiz a deck plays: its own, or the one it points to. store.js says where to find the others. */
+let find = function(){ return null; };
+export function setQuizFinder(f){ find = f; }
+export function quizOf(d){
+  if (!d) return undefined;
+  /* The linked quiz wins over a copy left inside (a file read from a folder, before it is moved out). */
+  if (d.quizRef && !d.quizOnly){ const q = find(d.quizRef); if (q) return q.quiz; }
+  return d.quiz;
 }
 export function normStop(s){ return s && typeof s === 'object' && typeof s.n === 'number' && isFinite(s.n) ? { n: Math.round(clamp(s.n, 0, Q_MAX)) } : null; }
 
@@ -60,7 +80,7 @@ export function playable(quiz){
 }
 /* For each slide: { from, to } (question numbers from 0, to not included) when a stop follows it. */
 export function stopRanges(deck){
-  const n = playable(deck.quiz).length; let at = 0;
+  const n = playable(quizOf(deck)).length; let at = 0;
   return deck.slides.map(function(s){
     if (!s.quiz || at >= n) return null;
     const from = at; at = s.quiz.n ? Math.min(n, at + s.quiz.n) : n;

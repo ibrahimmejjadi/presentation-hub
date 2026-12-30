@@ -13,7 +13,7 @@
      (electron/main.cjs, makeKit) writes the folder: the browser file with the decks inside, the
      decks folder, PDFs, the portable app when it can and a READ ME. */
 import { $ } from './util.js';
-import { Store, esc, normDeck, saveLocal, deckFile } from './store.js';
+import { Store, esc, normDeck, saveLocal, deckFile, splitQuizzes } from './store.js';
 import { settleMs, safeName } from './export.js';
 import { assetsOf, embedAssets, importAssets } from './assets.js';
 
@@ -49,6 +49,7 @@ export async function seedDecks(){
     if (!have || (have.updatedAt || 0) < d.updatedAt) { Store.decks[d.id] = d; changed = true; }
   });
   if (changed) saveLocal();
+  splitQuizzes();
 }
 
 /* ---- The Make USB kit window (opened from the library toolbar, desktop app only) ---- */

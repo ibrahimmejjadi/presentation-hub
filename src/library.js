@@ -1,3 +1,4 @@
+import { quizOf } from './quiz.js';
 /* The library: deck cards, the toolbar (folder, import, back up, new), dialogs and the toast. */
 import { $ } from './util.js';
 import { view } from './view.js';
@@ -9,7 +10,8 @@ import { fmt, thumbHTML, renderNextUp } from './hub.js';
 import { slideBoxFit, fitBoxes } from './slide-render.js';
 import { parseOutline, outlineSlides, OUTLINE_EXAMPLE } from './outline.js';
 import { AI_BOX, readAiAnswer, resetAiBox, aiThemeByHand } from './from-ai.js';
-import { Store, ui, THEMES, esc, uid, clone, normDeck, starterDeck, saveDeck, deleteDeck, exportDeck, backupAll, importText, folderAction, folderLabel, paintStatus } from './store.js';
+import { openNewQuiz } from './quiz-new.js';
+import { Store, ui, THEMES, esc, uid, clone, normDeck, starterDeck, saveDeck, deleteDeck, exportDeck, backupAll, importText, folderAction, folderLabel, paintStatus, usedBy } from './store.js';
 import { THEME_GROUPS, themeSwatch, themeName, fillStills } from './theme-gallery.js';
 import { startExport, CAN_IMAGES } from './export.js';
 import { KIT_OK, kitDialogHTML, makeKit } from './kit.js';
@@ -23,32 +25,51 @@ export const ICONS = {
   'delete': '<path d="M3 4.5h10M6.3 4.5V3h3.4v1.5M4.6 4.5l.6 8.5h5.6l.6-8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 export function iconBtn(act, id, label){ return '<button class="icb" data-act="' + act + '" data-id="' + id + '" title="' + label + '" aria-label="' + label + '"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true">' + ICONS[act] + '</svg></button>'; }
+/* The home list's tabs (30 Dec 2026, his design): presentations and quizzes live apart. */
+const TABS = [['all', 'All', 'All your work'], ['decks', 'Presentations', 'Presentations'], ['quizzes', 'Quizzes', 'Quizzes']], TAB_KEY = 'ph-lib-tab';
+let tab = 'all';
+try { const v = localStorage.getItem(TAB_KEY); if (TABS.some(function(t){ return t[0] === v; })) tab = v; } catch(e) {}
+export function setLibTab(v){
+  if (!TABS.some(function(t){ return t[0] === v; })) return;
+  tab = v; try { localStorage.setItem(TAB_KEY, v); } catch(e) {}
+  renderLibrary();
+}
+/* Under a presentation: the quiz it points to. Under a quiz: who uses it. */
+function linkLine(d){
+  if (d.quizOnly){ const u = usedBy(d.id); return '<p class="ulink">' + (u.length ? 'Used in ' + u.map(function(x){ return '“' + esc(x.title) + '”'; }).join(', ') : 'On its own') + '</p>'; }
+  const q = Store.decks[d.quizRef]; if (!q) return '';
+  const stops = d.slides.map(function(s, i){ return s.quiz ? i + 1 : 0; }).filter(Boolean);
+  return '<button type="button" class="uquiz" data-act="edit" data-id="' + q.id + '" title="Open this quiz">↗ ' + esc(q.title) + (stops.length ? ', after slide ' + stops.join(' and ') : '') + '</button>';
+}
 export function deckCard(d){
   const t = d.theme, c = (d.slides[0] && d.slides[0].content) || {};
-  const meta = (d.date ? fmt(d.date) + ' · ' : '') + d.slides.length + ' slides · ' + d.lang;
+  const n = d.quiz ? d.quiz.questions.length : 0, meta = (d.date ? fmt(d.date) + ' · ' : '') + (d.quizOnly ? 'Quiz · ' + n + (n === 1 ? ' question' : ' questions') : d.slides.length + ' slides') + ' · ' + d.lang;
   /* The card shows the real first slide (with its 3D objects as stills). */
   return '<article class="card ucard">' +
     '<div class="mini-slide" data-open="' + d.id + '" title="Preview">' + slideBoxFit(d, d.slides[0]) + '</div>' +
-    '<div class="card-body"><h4>' + esc(d.title) + '</h4><p>' + esc(meta) + '</p>' +
-    '<div class="card-acts"><button class="btn btn-primary sm" data-present="' + d.id + '" title="Present full screen">Present</button><button class="btn btn-ghost sm" data-act="edit" data-id="' + d.id + '">Edit slides</button><span class="sp"></span>' +
-    (d.quiz ? '<button class="icb" data-quiz-play="' + d.id + '" title="Play the quiz alone" aria-label="Play the quiz alone"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.6-.9 1.2M8 11.2v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>' : '') +
-    iconBtn('rename', d.id, 'Edit details') + iconBtn('dup', d.id, 'Duplicate') + iconBtn('export', d.id, 'Download file to your laptop') + iconBtn('share', d.id, 'Export as PDF or images') + iconBtn('delete', d.id, 'Delete') +
+    '<div class="card-body"><h4>' + esc(d.title) + '</h4><p>' + esc(meta) + '</p>' + linkLine(d) +
+    '<div class="card-acts">' + (d.quizOnly ? '<button class="btn btn-primary sm" data-quiz-play="' + d.id + '" title="Play the quiz full screen">Play</button><button class="btn btn-ghost sm" data-act="edit" data-id="' + d.id + '">Edit questions</button>' : '<button class="btn btn-primary sm" data-present="' + d.id + '" title="Present full screen">Present</button><button class="btn btn-ghost sm" data-act="edit" data-id="' + d.id + '">Edit slides</button>') + '<span class="sp"></span>' +
+    (quizOf(d) && !d.quizOnly ? '<button class="icb" data-quiz-play="' + d.id + '" title="Play the quiz alone" aria-label="Play the quiz alone"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.6-.9 1.2M8 11.2v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>' : '') +
+    iconBtn('rename', d.id, 'Edit details') + iconBtn('dup', d.id, 'Duplicate') + iconBtn('export', d.id, 'Download file to your laptop') + (d.quizOnly ? '' : iconBtn('share', d.id, 'Export as PDF or images')) + iconBtn('delete', d.id, 'Delete') +
     '</div></div></article>';
 }
 export function renderLibrary(){
   const lib = $('library'); if (!lib) return;
   const mine = Object.keys(Store.decks).map(function(k){ return Store.decks[k]; }).sort(function(a, b){ return b.updatedAt - a.updatedAt; });
-  const total = DECKS.length + mine.length;
-  let h = '<div class="sec-head lib-head"><h2>All presentations <span>' + total + '</span></h2><div class="lib-tools"><span id="sync" class="sync" role="status"></span>' +
+  const decks = mine.filter(function(d){ return !d.quizOnly; }), quizzes = mine.filter(function(d){ return d.quizOnly; });
+  const count = { all: DECKS.length + mine.length, decks: DECKS.length + decks.length, quizzes: quizzes.length };
+  let h = '<div class="lib-tabs" role="group" aria-label="What to show">' + TABS.map(function(t){ return '<button type="button" data-act="libtab" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + ' <span>' + count[t[0]] + '</span></button>'; }).join('') + '</div>' +
+    '<div class="sec-head lib-head"><h2>' + TABS.find(function(t){ return t[0] === tab; })[2] + '</h2><div class="lib-tools"><span id="sync" class="sync" role="status"></span>' +
     '<button class="btn btn-ghost sm" id="folder-btn" data-act="folder" hidden>Save to a folder</button>' +
     '<button class="btn btn-ghost sm" data-act="import">Import file</button><button class="btn btn-ghost sm" data-act="backup">Back up all</button>' +
     (KIT_OK ? '<button class="btn btn-ghost sm" data-act="kit" title="Write a folder on a USB stick that opens with your decks on any PC">Make USB kit</button>' : '') +
-    '<button class="btn btn-primary sm" data-act="new">New deck</button></div></div><div class="grid">';
-  DECKS.forEach(function(d){
+    '<button class="btn btn-primary sm" data-act="new">New</button></div></div><div class="grid">';
+  if (tab !== 'quizzes') DECKS.forEach(function(d){
     h += '<button class="card" data-open="' + d.id + '" aria-label="Open ' + esc(d.title) + '">' + thumbHTML(d) + '<div class="card-body"><h4>' + esc(d.title) + '</h4><p>' + fmt(d.date) + ' · ' + d.slides.length + ' slides · ' + d.lang + ' · Built-in</p></div></button>';
   });
-  mine.forEach(function(d){ h += deckCard(d); });
-  h += '<button class="card add" data-act="new"><div class="plus" aria-hidden="true">+</div><h4>New deck</h4><p>Pick a theme and start from three ready slides, then edit them.</p></button></div>';
+  (tab === 'all' ? mine : tab === 'decks' ? decks : quizzes).forEach(function(d){ h += deckCard(d); });
+  const add = { all: ['New', 'A presentation with its slides, or a quiz on its own.'], decks: ['New presentation', 'Slides. A quiz of yours can be added to them.'], quizzes: ['New quiz', 'Questions on their own. Play them alone or from a presentation.'] }[tab];
+  h += '<button class="card add" data-act="new"><div class="plus" aria-hidden="true">+</div><h4>' + add[0] + '</h4><p>' + add[1] + '</p></button></div>';
   lib.innerHTML = h;
   paintStatus();
   fitBoxes(lib);
@@ -59,11 +80,12 @@ export function renderLibrary(){
 export let dlgKind = null, dlgData = null, toastT = 0;
 export function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove('on'); }, 3200); }
 export function openDialog(kind, data){
-  dlgKind = kind; dlgData = data || {}; resetAiBox();
+  dlgKind = kind; dlgData = data || {}; resetAiBox(); $('dlg-body').classList.remove('nq-wide');
   let h = '';
   if (kind === 'new' || kind === 'rename'){
     const d = dlgData.deck, isNew = kind === 'new';
-    h = '<h3 id="dlg-title">' + (isNew ? 'New deck' : 'Deck details') + '</h3><form id="dlg-form" novalidate>' +
+    h = '<h3 id="dlg-title">' + (isNew ? 'New presentation' : d.quizOnly ? 'Quiz details' : 'Deck details') + '</h3><form id="dlg-form" novalidate>' +
+      (isNew ? '<div class="kind-pick" role="group" aria-label="What to make"><button type="button" data-kind="deck" aria-pressed="true"><b>Presentation</b><span>Slides, with a quiz if you like</span></button><button type="button" data-kind="quiz" aria-pressed="false"><b>Quiz</b><span>Only questions, no slides</span></button></div>' : '') +
       '<div class="field"><label for="f-title">Title</label><input id="f-title" maxlength="120" autocomplete="off" value="' + esc(d ? d.title : '') + '" placeholder="e.g. Les VLAN en entreprise"></div>' +
       '<div class="row2"><div class="field"><label for="f-date">Presentation date</label><input id="f-date" type="date" value="' + esc(d ? d.date : '') + '"></div>' +
       '<div class="field"><label for="f-module">Module or course</label><input id="f-module" maxlength="60" autocomplete="off" value="' + esc(d ? d.module : '') + '" placeholder="e.g. Biology"></div></div>';
@@ -102,6 +124,7 @@ export function openDialog(kind, data){
   } else if (kind === 'delete'){
     const d = dlgData.deck;
     h = '<h3 id="dlg-title">Delete “' + esc(d.title) + '”?</h3><p>It will be removed from this browser' + (Store.dir ? ', and its file will be deleted from the folder ' + esc(folderLabel()) : '') + '. Download it first if you might want it back.</p>' +
+      (d.quizOnly && usedBy(d.id).length ? '<p><b>Used in ' + usedBy(d.id).map(function(x){ return '“' + esc(x.title) + '”'; }).join(', ') + '.</b> Without it, that presentation has no quiz.</p>' : '') +
       '<div class="actions"><button class="btn btn-ghost" data-act="export" data-id="' + d.id + '">Download first</button><button class="btn btn-ghost" data-act="dlg-close">Cancel</button><button class="btn btn-primary" data-act="delete-yes" data-id="' + d.id + '">Delete</button></div>';
   }
   $('dlg-body').innerHTML = h; $('dlg').hidden = false;
@@ -140,6 +163,12 @@ document.addEventListener('submit', function(e){
     saveDeck(normDeck(d)); closeDialog(); toast('Saved');
   }
 });
+/* "Quiz" in the New window opens the quiz's own two steps; "Presentation" comes back. */
+document.addEventListener('click', function(e){
+  const b = e.target.closest('[data-kind]'); if (!b) return;
+  if (b.dataset.kind === 'quiz' && dlgKind === 'new'){ const t = $('f-title') ? $('f-title').value.trim() : ''; dlgKind = 'quiz'; openNewQuiz(t); }
+  else if (b.dataset.kind === 'deck' && dlgKind === 'quiz'){ $('dlg-body').classList.remove('nq-wide'); openDialog('new'); }
+});
 /* The AI's slides in a new deck. The title typed by hand wins over the AI's. */
 let making = false;
 async function createFromAi(title){
@@ -159,7 +188,8 @@ async function createFromAi(title){
 }
 export function handleAct(a){
   const act = a.dataset.act, id = a.dataset.id, d = id ? Store.decks[id] : null;
-  if (act === 'new') openDialog('new');
+  if (act === 'libtab') setLibTab(a.dataset.v);
+  else if (act === 'new'){ openDialog('new'); if (tab === 'quizzes'){ const k = $('dlg-body').querySelector('[data-kind="quiz"]'); if (k) k.click(); } }
   else if (act === 'import') $('file').click();
   else if (act === 'folder') folderAction();
   else if (act === 'edit' && d && view.openEditor) view.openEditor(id);
