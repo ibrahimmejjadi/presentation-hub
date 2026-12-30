@@ -5,6 +5,7 @@
    It plays on the presenter's computer only. src/music-data.json is made by tools/build-music.py;
    the website loads it as a separate file (VITE_MUSIC_URL), everything else carries it inside. */
 import { QUIZ_TRACKS } from './quiz.js';
+import { assetBlob } from './assets.js';
 let ctx = null, master = null, data = null, cur = null, ending = null, wanted = 0, hearing = '';
 let vol = .8, mute = false;
 try { const v = JSON.parse(localStorage.getItem('ph-quiz-sound') || 'null'); if (v){ vol = Math.max(0, Math.min(1, +v.vol || 0)); mute = !!v.mute; } } catch(e) {}
@@ -59,10 +60,30 @@ function power(b, from, to){
   for (let i = Math.max(0, from * b.sampleRate | 0), z = Math.min(d.length, to * b.sampleRate | 0); i < z; i++){ e += d[i] * d[i]; n++; }
   return Math.sqrt(e / Math.max(1, n));
 }
+/* Your own music (clips.js): the part is played from its start, again if the question lasts longer, and
+   fades as the time ends. */
+const isClip = function(t){ return /^a[0-9a-f]{8,64}$/.test(t); };
+function clip(id){
+  if (!bufs[id]) bufs[id] = assetBlob(id).then(function(v){ if (!v) throw new Error('gone'); return v.blob.arrayBuffer(); }).then(function(a){ return ctx.decodeAudioData(a); }).catch(function(e){ delete bufs[id]; throw e; });
+  return bufs[id];
+}
+function playClip(me, mine, T){
+  clip(me.track).then(function(b){
+    if (mine !== wanted) return;
+    const zero = ctx.currentTime + (me.startAt - Date.now()) / 1000, end = zero + T, at = Math.max(zero, ctx.currentTime), late = Math.max(0, ctx.currentTime - zero);
+    if (late >= T) return;
+    const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = b; src.loop = true; low.type = 'lowpass'; low.frequency.value = 20000;
+    g.gain.setValueAtTime(1, at); g.gain.setValueAtTime(1, Math.max(at, end - .8)); g.gain.linearRampToValueAtTime(0, end);
+    src.connect(low).connect(g).connect(master); src.start(at, late % b.duration); src.stop(end + .05);
+    me.voices.push({ src: src, low: low, g: g, at: at });
+  }).catch(function(){ /* Removed or unreadable: the question stays quiet. */ });
+}
 /* startAt: when the track's first second is (ms, Date.now() time); it can be past (coming back). */
 function play(key, track, T, startAt){
   const mine = ++wanted, me = cur = { key: key, track: track, T: T, startAt: startAt, voices: [], bufs: {}, end: null }, ps = pieces(T);
   sound(); if (ending){ fade(ending, .15); ending = null; }
+  if (isClip(track)){ playClip(me, mine, T); return; }
   const need = Array.from(new Set(ps.map(function(p){ return p.len; })));
   Promise.all(need.map(function(l){ return load(track + '-' + l).then(function(b){ me.bufs[l] = b; }); }).concat(load('end-' + track).then(function(b){ me.end = b; }), files().then(function(d){ me.keys = d.keys; }))).then(function(){
     if (mine !== wanted) return;

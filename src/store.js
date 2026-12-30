@@ -4,7 +4,7 @@ import { ENTRANCES, LOOPS, TEXT_FX, TRANSITIONS, EASES, DIRS } from './motion.js
 import { partsStored, labelsStored } from './parts.js';
 import { dbOp } from './db.js';
 import { normTags, normTagStyle, TAG_TYPES } from './tags.js';
-import { normQuiz, normStop } from './quiz.js';
+import { normQuiz, normStop, quizOf, setQuizFinder } from './quiz.js';
 import { ASSET_RE, assetsOf, embedAssets, importAssets, writeFolderAssets, readFolderAssets } from './assets.js';
 export { THEMES, FONTS };
 
@@ -215,6 +215,10 @@ export function normDeck(r){
     createdAt: num(r.createdAt, now, 0, 9e15), updatedAt: num(r.updatedAt, now, 0, 9e15) };
   /* The live quiz (quiz.js), only stored when there is one. */
   const z = normQuiz(r.quiz); if (z) out.quiz = z;
+  if (z && Number.isFinite(r.quizAt)) out.quizAt = r.quizAt;
+  /* A quiz on its own, with no presentation: one cover slide for its picture, and the questions. */
+  if (r.quizOnly === true) out.quizOnly = true;
+  else if (okId(r.quizRef)) out.quizRef = r.quizRef;
   return out;
 }
 export function starterDeck(o){
@@ -273,7 +277,9 @@ export function kv(key, value){ return dbOp('kv', key, value); }
    Writes run one at a time through a queue, so two quick edits can never interleave. */
 export let chain = Promise.resolve();
 export function queue(job){ chain = chain.then(job).catch(folderError); return chain; }
-export function deckFile(d){ return { app: 'presentation-hub', kind: 'deck', v: SCHEMA, exportedAt: new Date().toISOString(), deck: d }; }
+/* A file is complete on its own: a linked quiz goes inside it (and its id, to find it again). */
+export function withQuiz(d){ const q = d.quizRef ? Store.decks[d.quizRef] : null; return q && q.quiz ? Object.assign({}, d, { quiz: q.quiz, quizAt: q.updatedAt }) : d; }
+export function deckFile(d){ return { app: 'presentation-hub', kind: 'deck', v: SCHEMA, exportedAt: new Date().toISOString(), deck: withQuiz(d) }; }
 export function fileName(d){ return slug(d.title) + '__' + d.id + '.json'; }
 export function folderError(e){
   const n = e && e.name;
@@ -329,6 +335,7 @@ export async function useFolder(h){
     const f = found[id], loc = Store.decks[id]; Store.files[id] = f.name;
     if (!loc || f.deck.updatedAt > loc.updatedAt){ Store.decks[id] = f.deck; fromFolder++; }
   });
+  splitQuizzes();
   saveLocal(); ui.render();
   if (presetsHere) mergePresets(presetsHere, true);
   if (Store.presets.length && JSON.stringify(normPresetList(presetsHere || [])) !== JSON.stringify(Store.presets)) toFolder(writePresets);
@@ -377,12 +384,55 @@ export async function initStore(){
   else { Store.waiting = h; setStatus('needs'); }
 }
 
+/* ---- Quizzes live on their own (30 Dec 2026) ----
+   A presentation that carries its quiz inside (older data, an imported file, an AI's deck) gives it
+   its own item and keeps only the link. The id is the same every time, so nothing is made twice; a
+   newer file updates the quiz, an older one never overwrites it. */
+setQuizFinder(function(id){ const q = Store.decks[id]; return q && q.quizOnly ? q : null; });
+export function splitQuiz(d){
+  if (!d || d.quizOnly || !d.quiz) return null;
+  /* When this copy of the quiz was last changed: it decides which of the two is newer. */
+  const when = d.quizAt || d.updatedAt || 0;
+  let id = d.quizRef || (d.id.slice(0, 58) + '-quiz');
+  let have = Store.decks[id];
+  if (have && !have.quizOnly){ id = uid('d'); have = null; }
+  let made = null;
+  if (!have || when > (have.updatedAt || 0)){
+    made = normDeck({ id: id, title: have ? have.title : ('Quiz: ' + d.title).slice(0, 120), module: d.module, lang: d.lang, theme: d.theme, quizOnly: true, quiz: d.quiz,
+      createdAt: have ? have.createdAt : d.createdAt, updatedAt: when || Date.now(),
+      slides: [{ layout: 'cover', content: { eyebrow: d.module || 'Quiz', title: d.title, subtitle: '' } }] });
+    Store.decks[id] = made;
+  }
+  d.quizRef = id; delete d.quiz; delete d.quizAt;
+  return made || Store.decks[id];
+}
+export function splitQuizzes(){
+  const list = Object.keys(Store.decks).map(function(k){ return Store.decks[k]; }).filter(function(d){ return d.quiz && !d.quizOnly; });
+  if (!list.length) return 0;
+  /* What was there before the first move, kept once, in case something goes wrong. */
+  try { if (!localStorage.getItem(LS_KEY + '-before-quizzes')) localStorage.setItem(LS_KEY + '-before-quizzes', JSON.stringify({ decks: Store.decks })); }
+  catch(e) { return 0; } /* No room for the copy: nothing is moved. */
+  list.forEach(splitQuiz);
+  saveLocal();
+  return list.length;
+}
+/* The presentations that point to this quiz. */
+export function usedBy(id){ return Object.keys(Store.decks).map(function(k){ return Store.decks[k]; }).filter(function(d){ return d.quizRef === id; }); }
+
+function toFolderSoon(id){
+  clearTimeout(saveT[id]);
+  saveT[id] = setTimeout(function(){ toFolder(function(){ return writeDeck(id); }); }, 400);
+}
 export function saveDeck(d){
+  /* Before the new date is written: an old copy of a quiz must not pass for a new one. */
+  const q = splitQuiz(d);
   d.updatedAt = Date.now(); Store.decks[d.id] = d;
   saveLocal(); ui.render();
   if (!Store.dir) return;
-  clearTimeout(saveT[d.id]);
-  saveT[d.id] = setTimeout(function(){ toFolder(function(){ return writeDeck(d.id); }); }, 400);
+  toFolderSoon(d.id);
+  if (q) toFolderSoon(q.id);
+  /* A presentation's file carries a copy of its quiz: it follows the quiz. */
+  if (d.quizOnly) usedBy(d.id).forEach(function(p){ toFolderSoon(p.id); });
 }
 export function deleteDeck(id){
   clearTimeout(saveT[id]); delete Store.decks[id];
@@ -416,11 +466,11 @@ export function backupAll(){
   const list = Object.keys(Store.decks).map(function(k){ return Store.decks[k]; });
   if (!list.length && !Store.presets.length){ ui.toast('No saved decks to back up yet'); return; }
   /* Presets (Phase 4d) are part of the backup, only when there are some. */
-  const o0 = { app: 'presentation-hub', kind: 'backup', v: SCHEMA, exportedAt: new Date().toISOString(), decks: list };
+  const o0 = { app: 'presentation-hub', kind: 'backup', v: SCHEMA, exportedAt: new Date().toISOString(), decks: list.map(withQuiz) };
   if (Store.presets.length) o0.presets = Store.presets;
   withAssets(list, o0, function(o){ offerFile('presentation-hub-backup-' + isoDay() + '.json', o); });
 }
-export function contentKey(d){ return JSON.stringify([d.title, d.date, d.module, d.lang, d.theme, d.slides, d.quiz || 0]); }
+export function contentKey(d){ return JSON.stringify([d.title, d.date, d.module, d.lang, d.theme, d.slides, d.quiz || quizOf(d) || 0]); }
 export async function importText(text){
   let raw; try { raw = JSON.parse(text); } catch(e) { ui.toast('That file is not a Presentation Hub file'); return; }
   if (raw && raw.assets) await importAssets(raw.assets);
@@ -433,11 +483,16 @@ export async function importText(text){
   else if (raw && Array.isArray(raw.slides)) list = [raw];
   if (!list.length){ ui.toast(pr && pr.added ? 'Imported ' + pr.added + ' ' + (pr.added === 1 ? 'preset' : 'presets') : 'No decks found in that file'); return; }
   let added = 0, skipped = 0;
-  list.slice(0, 200).forEach(function(r){
-    const d = normDeck(r); if (!d) return;
+  /* Quizzes first: a presentation in the same file must find its own, even under a new id. */
+  const moved = {};
+  list.slice(0, 200).map(normDeck).filter(Boolean).sort(function(a, b){ return (b.quizOnly ? 1 : 0) - (a.quizOnly ? 1 : 0); }).forEach(function(d){
+    if (d.quizRef && moved[d.quizRef]) d.quizRef = moved[d.quizRef];
     const ex = Store.decks[d.id];
     if (ex && contentKey(ex) === contentKey(d)){ skipped++; return; }
-    if (ex){ d.id = uid('d'); d.title = (d.title + ' (imported)').slice(0, 120); }
+    if (ex){ const old = d.id; d.id = uid('d'); d.title = (d.title + ' (imported)').slice(0, 120); if (d.quizOnly) moved[old] = d.id; }
+    /* An import never writes over a quiz that is already here: it gets a second one. */
+    const have = d.quiz && !d.quizOnly && Store.decks[d.quizRef || d.id.slice(0, 58) + '-quiz'];
+    if (have && JSON.stringify(have.quiz) !== JSON.stringify(d.quiz)) d.quizRef = uid('d');
     saveDeck(d); added++;
   });
   ui.toast('Imported ' + added + ' ' + (added === 1 ? 'deck' : 'decks') + (skipped ? ', skipped ' + skipped + ' already here' : '') + (pr && pr.added ? ' and ' + pr.added + ' ' + (pr.added === 1 ? 'preset' : 'presets') : ''));

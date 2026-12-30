@@ -1,3 +1,4 @@
+import { setLibTab } from './library.js';
 /* The slide editor (Phase B), Canva style:
      top bar     back to the hub, deck title, save state, undo / redo, Present (Phase D)
      left rail   Layouts, Text, Shapes, 3D (Phase C), Theme; each opens a side panel
@@ -24,7 +25,7 @@ import { LANGS } from './code.js';
 import { CHART_KINDS } from './chart.js';
 import { SHAPE_KINDS } from './shapes.js';
 import { syncConnectors, connectorHTML } from './connector.js';
-import { quizPanel, quizPanelClick, quizStopCount, quizChips, refreshQuestions, closeQuestions } from './quiz-editor.js';
+import { quizPanel, quizPanelClick, quizStopCount, quizChips, refreshQuestions, closeQuestions, openQuestions } from './quiz-editor.js';
 import { playAlone } from './quiz-live.js';
 
 /* ---------- theme panel data (B4) ----------
@@ -140,6 +141,10 @@ export function openEditor(id){
   $('gl').style.opacity = 0;
   try { history.replaceState(null, '', '#edit-' + id); } catch(e) {}
   draw();
+  /* A quiz on its own has no slides to edit: its questions open at once. */
+  $('editor').classList.toggle('quiz-only', !!ed.deck.quizOnly);
+  const go2 = $('editor').querySelector('[data-ed="present"]'); if (go2 && go2.lastChild) go2.lastChild.textContent = ed.deck.quizOnly ? 'Play' : 'Present';
+  if (ed.deck.quizOnly) openQuestions(quizApi);
 }
 export function closeEditor(){
   if (view.mode !== 'editor') return;
@@ -188,9 +193,18 @@ function flush(){
 }
 
 /* ---------- live quiz (quiz-editor.js) ---------- */
+let back = null;
 const quizApi = { deck: function(){ return ed.deck; }, at: function(){ return ed.at; }, change: change, redraw: function(){ lastMerge = null; draw(); }, go: go,
   undo: function(){ undo(); refreshQuestions(); }, redo: function(){ redo(); refreshQuestions(); }, toast: function(t){ ui.toast(t); },
   pickImage: function(file){ return /^image\//.test(file.type) ? addAsset(file).then(function(a){ return a.id; }) : Promise.reject(new Error('That file is not an image')); },
+  /* A quiz opened from a presentation: closing it comes back to the same slide. */
+  toQuizzes: function(){ flush(); setLibTab('quizzes'); location.hash = 'hub'; setTimeout(function(){ const l = $('library'); if (l) l.scrollIntoView(); }, 60); },
+  open: function(id){ back = { id: ed.id, at: ed.at }; flush(); location.hash = 'edit-' + id; },
+  exit: function(){
+    flush(); const b = back; back = null;
+    if (b && Store.decks[b.id]){ try { sessionStorage.setItem('ph-edit-at', JSON.stringify(b)); } catch(e) {} location.hash = 'edit-' + b.id; }
+    else location.hash = 'hub';
+  },
   play: function(){ const id = ed.id; stopPreview(); flush(); closeEditor(); playAlone(id, 'edit:' + id); } };
 
 /* ---------- drawing ---------- */
@@ -2581,6 +2595,7 @@ function onClick(e){
   else if (act === 'zoom-in') zoomStep(1);
   else if (act === 'zoom-out') zoomStep(-1);
   else if (act === 'zoom-fit') setZoom(null);
+  else if (act === 'present' && ed.deck.quizOnly){ quizApi.play(); }
   else if (act === 'present'){
     /* Save, close the editor, and present full screen from the current slide. Esc returns here. */
     const id = ed.id, at = ed.at;

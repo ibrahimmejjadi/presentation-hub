@@ -7,12 +7,21 @@
    Big photos are made smaller on the way in (longest side 2400 px). GIFs and SVGs are kept as
    they are, so GIFs stay animated. */
 import { dbOp, dbAll } from './db.js';
+import { quizOf } from './quiz.js';
 
 const URLS = {}, META = {};
 export const ASSET_RE = /^a[0-9a-f]{8,64}$/;
 const MAX_SIDE = 2400, MAX_BYTES = 1.5e6, MAX_GIF = 12e6, MAX_VIDEO = 60e6;
 export const VIDEO_TYPES = ['video/mp4', 'video/webm'];
-const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'audio/wav': 'wav' };
+const MAX_SOUND = 25e6;
+/* A part of your own music, cut for the quiz (clips.js). */
+export async function addSound(blob){
+  if (!blob || blob.type !== 'audio/wav' || blob.size > MAX_SOUND) throw new Error('That sound is too big');
+  const id = await hashId(blob);
+  if (!URLS[id]) await saveBlob(id, blob, 1, 1);
+  return id;
+}
 
 /* At start: every stored image gets a URL the slides can use at once. */
 export async function loadAssets(){
@@ -93,7 +102,7 @@ export async function addAsset(file){
 export function assetsOf(decks){
   const out = {};
   decks.forEach(function(d){ d.slides.forEach(function(s){ s.items.forEach(function(it){ if ((it.type === 'image' || it.type === 'video') && ASSET_RE.test(it.props.asset)) out[it.props.asset] = 1; }); });
-    if (d.quiz) d.quiz.questions.forEach(function(q){ [q.img, q.aimg].forEach(function(a){ if (ASSET_RE.test(a || '')) out[a] = 1; }); }); });
+    const z = quizOf(d); if (z) z.questions.forEach(function(q){ [q.img, q.aimg].forEach(function(a){ if (ASSET_RE.test(a || '')) out[a] = 1; }); }); if (z && z.clips) z.clips.forEach(function(c){ if (ASSET_RE.test(c.id)) out[c.id] = 1; }); });
   return Object.keys(out);
 }
 function toDataURL(blob){ return new Promise(function(res){ const f = new FileReader(); f.onload = function(){ res(f.result); }; f.onerror = function(){ res(''); }; f.readAsDataURL(blob); }); }
@@ -110,7 +119,7 @@ export async function importAssets(map){
   let n = 0;
   for (const id of Object.keys(map).slice(0, 2000)){
     const v = map[id];
-    if (!ASSET_RE.test(id) || URLS[id] || !v || typeof v.data !== 'string' || !/^data:(image\/[a-z0-9.+-]+|video\/(mp4|webm));base64,/i.test(v.data)) continue;
+    if (!ASSET_RE.test(id) || URLS[id] || !v || typeof v.data !== 'string' || !/^data:(image\/[a-z0-9.+-]+|video\/(mp4|webm)|audio\/wav);base64,/i.test(v.data)) continue;
     try {
       const blob = await (await fetch(v.data)).blob();
       await saveBlob(id, blob, v.w, v.h); n++;
@@ -141,7 +150,7 @@ export async function readFolderAssets(dir){
   for await (const fh of sub.values()){
     const id = fh.name.split('.')[0];
     if (fh.kind !== 'file' || !ASSET_RE.test(id) || URLS[id]) continue;
-    try { const f = await fh.getFile(); if ((/^image\//.test(f.type) && f.size < 40e6) || (VIDEO_TYPES.indexOf(f.type) >= 0 && f.size <= MAX_VIDEO)){ await saveBlob(id, f); n++; } } catch(e) {}
+    try { const f = await fh.getFile(); if ((/^image\//.test(f.type) && f.size < 40e6) || (VIDEO_TYPES.indexOf(f.type) >= 0 && f.size <= MAX_VIDEO) || (/^audio\/(wav|x-wav|wave)$/.test(f.type) && f.size <= MAX_SOUND)){ await saveBlob(id, f); n++; } } catch(e) {}
   }
   return n;
 }

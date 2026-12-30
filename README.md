@@ -39,8 +39,8 @@ Want to see the result first? Download a deck from [`examples/`](examples) and i
 
 ## A live quiz on phones
 
-1. Open your deck in the editor and choose **Quiz**, then **Write questions**. Write them one by one (four choices, or true or false), or use **Paste many**.
-2. Pick the slide after which the quiz opens: **All that are left** or **Some**.
+1. On the home page, open the **Quizzes** tab and choose **+ New quiz**. Write the questions one by one (four choices, or true or false), or paste what an AI wrote. A quiz can be played on its own.
+2. To use it in a presentation, open the presentation, choose **Quiz**, pick your quiz, then the slide after which it opens: **All that are left** or **A number**. The presentation points to the quiz: change the quiz once and every presentation that uses it follows.
 3. Present. At that slide press **Next**: the audience scans the code with their phone, types a nickname and plays. No app and no account for them.
 
 **Let an AI write the questions.** With the long guide, just ask in your request: *"... with a live quiz of 8 questions at the end."* With any AI chat, copy this, add your subject, and paste the answer in **Paste many**:

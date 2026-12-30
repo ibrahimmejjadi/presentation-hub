@@ -1,11 +1,13 @@
 /* "Sponsor my work" (26 Dec 2026): a button on the home page only, never on slides or while
    presenting. It opens the sponsor page in the person's web browser; the app sends nothing and
    never sees any payment. */
+import { iconSVG } from './icons.js';
 export const SPONSOR_GITHUB = 'https://github.com/sponsors/ibrahimmejjadi';
 /* The author's PayPal.Me address. Empty: the "Card or PayPal" choice does not show. */
 export const SPONSOR_PAYPAL = '';
 
-const HEART = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13.5S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 7.5-6 7.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+/* A heart held in a hand: thanks, more than money (his choice, 30 Dec 2026). */
+const HEART = iconSVG('hand-heart').replace('<svg ', '<svg width="24" height="24" ');
 export const SPONSOR_BTN = '<button type="button" class="btn btn-primary sponsor-btn" data-act="sponsor">' + HEART + 'Sponsor my work</button>';
 
 function choice(act, title, text, go, kind){

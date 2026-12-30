@@ -16,7 +16,7 @@ import { themeStyle } from './slide-render.js';
 import { assetURL, assetBlob } from './assets.js';
 import { esc } from './store.js';
 import { AUDIENCE } from './presenter.js';
-import { createGame, playable, stopRanges } from './quiz.js';
+import { createGame, playable, stopRanges, quizOf } from './quiz.js';
 import { qrSvg } from './qr.js';
 import { followMusic, trackOf, musicVolume, setMusicVolume } from './quiz-music.js';
 import { POWERS, powerIcon } from './quiz-powers.js';
@@ -44,10 +44,10 @@ let look = -1;
 
 /* ================= Which questions, when ================= */
 function fresh(){
-  const q = view.cur.quiz, k = view.cur.id + JSON.stringify([q.speed, q.mode, q.powers, playable(q)]);
+  const q = quizOf(view.cur), k = view.cur.id + JSON.stringify([q.speed, q.mode, q.powers, playable(q)]);
   if (!game || key !== k){ game = createGame(q, { mode: q.mode, powers: q.powers }); key = k; old = false; bots = []; plan = []; }
 }
-const has = function(){ return !!(view.mode === 'deck' && view.user && view.cur && view.cur.quiz && playable(view.cur.quiz).length); };
+const has = function(){ return !!(view.mode === 'deck' && view.user && view.cur && quizOf(view.cur) && playable(quizOf(view.cur)).length); };
 function nextIn(r){ for (let i = r.from; i < r.to; i++) if (!game.g.done[i]) return i; return -1; }
 function mid(){ return game.g.phase === 'answer' || game.g.phase === 'ranking'; }
 function begun(){ return game.size() > 0 || Object.keys(game.g.done).length > 0 || game.g.phase !== 'lobby'; }
@@ -112,7 +112,7 @@ function endNow(){
 /* By itself: after the answer comes the ranking, then the next question. The last ranking of a round
    waits for Next, and so does everything when nobody plays on a phone (you explain at your pace). */
 function auto(){
-  const g = game.g, goes = view.cur.quiz.auto !== false && !asking && look < 0 && game.size() && (g.phase === 'answer' || (g.phase === 'ranking' && !stop.ended && nextIn(stop) >= 0));
+  const g = game.g, goes = quizOf(view.cur).auto !== false && !asking && look < 0 && game.size() && (g.phase === 'answer' || (g.phase === 'ranking' && !stop.ended && nextIn(stop) >= 0));
   if (!goes){ goAt = 0; return; }
   if (!goAt) goAt = Date.now() + (g.phase === 'ranking' ? AFTER_RANK : game.list[g.q].why ? WITH_WHY : AFTER_ANSWER);
   else if (Date.now() >= goAt){ goAt = 0; movedAt = Date.now(); next(true); }
@@ -120,7 +120,7 @@ function auto(){
 /* The track starts with the answers, waits when you go back to the slides, and ends with the question. */
 function music(){
   const g = game.g, q = game.list[g.q];
-  followMusic(g.phase === 'question' && !g.heldAt && !asking ? { key: g.q + '@' + g.opensAt, track: trackOf(view.cur.quiz, q, g.q), time: q.time, opensAt: g.opensAt } : null, g.phase === 'answer');
+  followMusic(g.phase === 'question' && !g.heldAt && !asking ? { key: g.q + '@' + g.opensAt, track: trackOf(quizOf(view.cur), q, g.q), time: q.time, opensAt: g.opensAt } : null, g.phase === 'answer');
 }
 /* The end of this stop: on to the next slide. */
 function finish(){
@@ -143,13 +143,13 @@ function hide(){
 /* Same players, no points. */
 function again(){
   const was = game.names().filter(function(p){ return !p.gone; });
-  game = createGame(view.cur.quiz, { mode: game.g.mode, powers: view.cur.quiz.powers }); was.forEach(function(p){ game.join(p.id, p.name); }); plan = []; asking = false; stop.ended = stop.over = false;
+  game = createGame(quizOf(view.cur), { mode: game.g.mode, powers: quizOf(view.cur).powers }); was.forEach(function(p){ game.join(p.id, p.name); }); plan = []; asking = false; stop.ended = stop.over = false;
   draw();
 }
 /* Another class: nobody from the last one, and a new code. */
 function newClass(){
   push(true); phones.clear(); bots = []; plan = []; if (WEB) WEB.stop();
-  game = createGame(view.cur.quiz, { mode: game.g.mode, powers: view.cur.quiz.powers }); asking = false; stop.ended = stop.over = false;
+  game = createGame(quizOf(view.cur), { mode: game.g.mode, powers: quizOf(view.cur).powers }); asking = false; stop.ended = stop.over = false;
   startPhones(); draw();
 }
 function run(){
@@ -360,7 +360,7 @@ function onAct(e){
   const b = e.target.closest('[data-qz]'); if (!b || AUDIENCE) return;
   e.stopPropagation(); b.blur();
   const a = b.dataset.qz;
-  if (a === 'mode'){ game.setMode(b.dataset.m, view.cur.quiz.powers); return draw(); }
+  if (a === 'mode'){ game.setMode(b.dataset.m, quizOf(view.cur).powers); return draw(); }
   if (a === 'mute') return setSound(null, !musicVolume().mute);
   if (a === 'net'){ netAt++; return draw(); }
   if (a === 'way'){ way = way === 'web' ? 'wifi' : 'web'; return draw(); }

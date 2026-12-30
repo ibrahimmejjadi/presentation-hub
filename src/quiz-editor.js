@@ -1,41 +1,73 @@
 /* Writing a live quiz (part 1, 26 Dec 2026): the Quiz panel of the editor (stops, settings) and the
    question window that opens over the slides. editor.js gives an api object, so this file never
    touches the editor's own state:
-     api = { deck(), at(), change(fn, opt), redraw(), go(i), undo(), redo(), play(), toast(t), pickImage(file) } */
+     api = { deck(), at(), change(fn, opt), redraw(), go(i), undo(), redo(), play(), toast(t), pickImage(file), open(id), toQuizzes() } */
 import { $ } from './util.js';
-import { esc } from './store.js';
+import { esc, Store } from './store.js';
 import { assetURL } from './assets.js';
 import { quizPreview } from './quiz-live.js';
 import { listenTo } from './quiz-music.js';
 import { POWERS, POWERS_ON, powerIcon, powerChance, levelOf } from './quiz-powers.js';
-import { QUIZ_TRACKS, Q_MAX, TEXT_MAX, ANS_MAX, WHY_MAX, TIMES, newQuestion, playable, missing, stopRanges, parseQuestions, qid } from './quiz.js';
+import { openCutter } from './clips.js';
+import { quizOf, QUIZ_TRACKS, CLIPS_MAX, Q_MAX, TEXT_MAX, ANS_MAX, WHY_MAX, TIMES, newQuestion, playable, missing, stopRanges, parseQuestions, qid } from './quiz.js';
 
 const LET = 'ABCD';
 const nums = function(r){ return r.to - r.from > 1 ? 'Questions ' + (r.from + 1) + ' to ' + r.to : 'Question ' + r.to; };
-let hearing = '', hearT = 0, api = null, at = 0, pasting = false, notes = [];
+let hearing = '', hearT = 0, api = null, at = 0, pasting = false, settings = false, notes = [];
+const alone = function(){ return !!api.deck().quizOnly; };
 const fr = function(){ return api.deck().lang !== 'EN'; };
 const list = function(){ const z = api.deck().quiz; return z ? z.questions : []; };
+const clips = function(){ const z = api.deck().quiz; return (z && z.clips) || []; };
+/* Our ten tracks, then your own. */
+const tracks = function(){ return QUIZ_TRACKS.concat(clips().map(function(c){ return [c.id, c.name]; })); };
+/* A new part is kept in the deck and chosen at once: for question q, or for the whole quiz. */
+function addClip(q){
+  quizQuiet();
+  if (clips().length >= CLIPS_MAX){ api.toast('A quiz keeps up to ' + CLIPS_MAX + ' of your own sounds. Remove one first.'); return; }
+  openCutter(function(c){
+    edit(function(z){ z.clips = (z.clips || []).filter(function(x){ return x.id !== c.id; }).concat([c]); const it = q ? z.questions.find(function(x){ return x.id === q; }) : null; if (it) it.music = c.id; else z.music = c.id; });
+    if ($('qe')) render(); api.redraw(); const own = !q && list().filter(function(x){ return x.music; }).length;
+    api.toast('“' + c.name + '” added and chosen' + (own ? '. ' + own + (own === 1 ? ' question keeps its' : ' questions keep their') + ' own music.' : ''));
+  }, api.toast);
+}
 
 /* ================= The panel ================= */
+/* The panel of a presentation: it only points to a quiz (30 Dec 2026). The questions and the
+   settings are changed in the quiz itself, in its own window. */
 export function quizPanel(a){
   api = a;
-  const d = a.deck(), n = playable(d.quiz).length, all = list().length, i = a.at(), s = d.slides[i], ranges = stopRanges(d);
-  let h = '<h4>Live quiz</h4><p>Questions the audience answers while you present. Put a <b>stop</b> after any slide: Next opens the quiz there, then goes on with your slides.</p>' +
-    '<button class="btn btn-primary sm" data-qp="write">' + (all ? 'Edit the questions' : 'Write questions') + '</button>';
-  if (!all) return h;
-  h += '<p class="ed-qn"><b>' + n + '</b> ' + (n === 1 ? 'question' : 'questions') + ' ready' + (all > n ? ' · ' + (all - n) + ' unfinished (not played)' : '') + '</p>';
-  h += '<p class="ed-fts ed-pth">After slide ' + (i + 1) + '</p><div class="ed-chips"><button data-qp="off" aria-pressed="' + !s.quiz + '">No quiz</button><button data-qp="all" aria-pressed="' + !!(s.quiz && !s.quiz.n) + '">All that are left</button><button data-qp="some" aria-pressed="' + !!(s.quiz && s.quiz.n) + '">Some</button></div>';
+  const d = a.deck(), i = a.at(), s = d.slides[i];
+  const linked = Store.decks[d.quizRef], z = quizOf(d), n = playable(z).length, all = z ? z.questions.length : 0;
+  const others = Object.keys(Store.decks).map(function(k){ return Store.decks[k]; }).filter(function(x){ return x.quizOnly && x.id !== d.quizRef; }).sort(function(x, y){ return y.updatedAt - x.updatedAt; });
+  const pick = function(title){ return others.length ? '<p class="ed-fts ed-pth">' + title + '</p><div class="ed-qstops">' + others.map(function(x){ const k = x.quiz ? x.quiz.questions.length : 0; return '<button data-qp="link" data-v="' + x.id + '"><b>' + esc(x.title) + '</b><span>' + k + (k === 1 ? ' question' : ' questions') + '</span></button>'; }).join('') + '</div>' : ''; };
+  let h = '<h4>Live quiz</h4><p>Questions the audience answers while you present. A quiz is kept on its own; this presentation points to it. Put a <b>stop</b> after any slide: Next opens the quiz there.</p>';
+  if (!linked && !z) return h + (d.quizRef ? '<p class="ed-qn">The quiz this presentation used is not here any more.</p>' : '') +
+    (others.length ? pick('Choose one of your quizzes') : '<p class="ed-qn">You have no quiz yet. Make it in <b>Quizzes</b>, then choose it here.</p>') +
+    '<button class="btn btn-ghost sm" data-qp="quizzes">Go to Quizzes</button>';
+  h += '<p class="ed-qn"><b>' + esc(linked ? linked.title : d.title) + '</b><br>' + n + (n === 1 ? ' question' : ' questions') + ' ready' + (all > n ? ' · ' + (all - n) + ' unfinished (not played)' : '') + '</p>' +
+    (linked ? '<div class="ed-chips"><button data-qp="write">Open the quiz</button><button data-qp="unlink">Remove</button></div>' : '');
+  if (all) h += stopsHTML(d, i, s, n);
+  return h + pick('Change the quiz');
+}
+function stopsHTML(d, i, s, n){
+  const ranges = stopRanges(d);
+  let h = '<p class="ed-fts ed-pth">After slide ' + (i + 1) + '</p><div class="ed-chips"><button data-qp="off" aria-pressed="' + !s.quiz + '">No quiz</button><button data-qp="all" aria-pressed="' + !!(s.quiz && !s.quiz.n) + '">All that are left</button><button data-qp="some" aria-pressed="' + !!(s.quiz && s.quiz.n) + '">A number</button></div>';
   if (s.quiz && s.quiz.n) h += '<label class="ed-qhow">How many <input type="number" data-qpn="1" min="1" max="' + Q_MAX + '" value="' + s.quiz.n + '"></label>';
   if (s.quiz) h += '<p>' + (ranges[i] ? nums(ranges[i]) + ' play here.' : 'No question is left for this stop: the earlier stops take them all.') + '</p>';
   const stops = ranges.map(function(r, k){ return d.slides[k].quiz ? { k: k, r: r } : null; }).filter(Boolean), used = ranges.reduce(function(m, r){ return r ? Math.max(m, r.to) : m; }, 0);
   if (stops.length) h += '<p class="ed-fts ed-pth">Stops in this deck</p><div class="ed-qstops">' + stops.map(function(x){ return '<button data-qp="go" data-i="' + x.k + '"><b>After slide ' + (x.k + 1) + '</b><span>' + (x.r ? nums(x.r) : 'Nothing left') + '</span></button>'; }).join('') + '</div>';
   if (stops.length && used < n) h += '<p>' + nums({ from: used, to: n }) + (n - used > 1 ? ' are' : ' is') + ' in no stop. You can still open the quiz with <b>Q</b> while presenting.</p>';
+  return h + '<p class="ed-fts ed-pth">Without the slides</p><button class="btn btn-ghost sm" data-qp="play"' + (n ? '' : ' disabled') + '>Play the quiz alone</button>';
+}
+/* Points, mode, how it goes on, music: in the Quiz panel, and in the window of a quiz on its own. */
+function settingsHTML(d){
+  let h = '';
   h += '<p class="ed-fts ed-pth">Points</p><div class="ed-chips"><button data-qp="speed" data-v="1" aria-pressed="' + (d.quiz.speed !== false) + '">Faster earns more</button><button data-qp="speed" data-v="0" aria-pressed="' + (d.quiz.speed === false) + '">Same for all</button></div>' +
     '<p class="ed-fts ed-pth">Mode</p><div class="ed-chips"><button data-qp="mode" data-v="classic" aria-pressed="' + (d.quiz.mode !== 'powers') + '">Classic</button><button data-qp="mode" data-v="powers" aria-pressed="' + (d.quiz.mode === 'powers') + '">Powers</button></div>' +
     (d.quiz.mode === 'powers' ? '<p>Players get a power after every two answers. Strong powers come less often: the number is the chance to get each one. Click one to switch it on or off.</p><div class="ed-pws">' + POWERS.map(function(p){ const lv = levelOf(p[0]), on = (d.quiz.powers || POWERS_ON).indexOf(p[0]) >= 0; return '<button data-qp="power" data-v="' + p[0] + '" aria-pressed="' + on + '">' + powerIcon(p[0]) + '<span><b>' + p[3] + (d.lang === 'EN' || p[2] === p[3] ? '' : ' <i>' + p[2] + '</i>') + '</b><small>' + p[5] + '</small></span><u class="lv-' + lv[1] + '">' + lv[3] + '</u><em>' + (on ? powerChance(p[0], d.quiz.powers || POWERS_ON) + '%' : 'Off') + '</em></button>'; }).join('') + '</div>' : '<p>You can also change it on the first page of the quiz.</p>') +
     '<p class="ed-fts ed-pth">Goes on</p><div class="ed-chips"><button data-qp="auto" data-v="1" aria-pressed="' + (d.quiz.auto !== false) + '">By itself</button><button data-qp="auto" data-v="0" aria-pressed="' + (d.quiz.auto === false) + '">When I press Next</button></div>' +
-    '<p class="ed-fts ed-pth">Music</p><div class="ed-chips">' + [['auto', 'A different one each time'], ['off', 'None']].concat(QUIZ_TRACKS).map(function(t){ return '<button data-qp="music" data-v="' + t[0] + '" aria-pressed="' + ((d.quiz.music || 'auto') === t[0]) + '">' + t[1] + (hearing === t[0] ? ' ■' : '') + '</button>'; }).join('') + '</div><p>Click a track to choose it and hear it; click again to stop. A question can have its own.</p>' +
-    '<p class="ed-fts ed-pth">Without the slides</p><button class="btn btn-ghost sm" data-qp="play"' + (n ? '' : ' disabled') + '>Play the quiz alone</button>';
+    '<p class="ed-fts ed-pth">Music</p><div class="ed-chips">' + [['auto', 'A different one each time'], ['off', 'None']].concat(tracks()).map(function(t){ return '<button data-qp="music" data-v="' + t[0] + '" aria-pressed="' + ((d.quiz.music || 'auto') === t[0]) + '">' + esc(t[1]) + (hearing === t[0] ? ' ■' : '') + '</button>'; }).join('') + '</div><p>Click a track to choose it and hear it; click again to stop. A question can have its own.</p>' +
+    '<button class="btn btn-ghost sm" data-qp="addclip">Add your own music</button>' + (clips().length ? '<div class="ed-clips">' + clips().map(function(c){ return '<div><span>' + esc(c.name) + '</span><small>' + c.dur + ' s</small><button type="button" data-qp="delclip" data-v="' + c.id + '" aria-label="Remove ' + esc(c.name) + '">Remove</button></div>'; }).join('') + '</div>' : '');
   return h;
 }
 /* Hear a track for its 20 seconds; the mark on its button goes away at the end. */
@@ -43,8 +75,16 @@ function hear(t){ clearTimeout(hearT); hearing = listenTo(t); if (hearing) hearT
 export function quizQuiet(){ if (hearing) hear(''); }
 function setStop(v){ const i = api.at(); api.change(function(d){ if (v) d.slides[i].quiz = v; else delete d.slides[i].quiz; }); }
 export function quizPanelClick(t, a){
+  panelClick(t, a);
+  /* The settings page of a quiz on its own shows what changed. */
+  if (settings && $('qe') && t.dataset.qp !== 'play') render();
+}
+function panelClick(t, a){
   api = a; const act = t.dataset.qp, s = a.deck().slides[a.at()];
-  if (act === 'write') openQuestions(a);
+  if (act === 'write'){ if (alone()) openQuestions(a); else a.open(a.deck().quizRef); }
+  else if (act === 'quizzes') a.toQuizzes();
+  else if (act === 'link') a.change(function(d){ d.quizRef = t.dataset.v; });
+  else if (act === 'unlink'){ a.change(function(d){ delete d.quizRef; d.slides.forEach(function(x){ delete x.quiz; }); }); a.toast('Quiz removed from this presentation. The quiz is kept. Undo brings it back'); }
   else if (act === 'off') setStop(null);
   else if (act === 'all') setStop({ n: 0 });
   else if (act === 'some') setStop({ n: (s.quiz && s.quiz.n) || 5 });
@@ -55,6 +95,8 @@ export function quizPanelClick(t, a){
   else if (act === 'power') a.change(function(d){ const on = (d.quiz.powers || POWERS_ON).slice(), i = on.indexOf(t.dataset.v); if (i >= 0) on.splice(i, 1); else on.push(t.dataset.v); d.quiz.powers = on; });
   else if (act === 'music'){ const v = t.dataset.v; hear(v === 'auto' || v === 'off' ? '' : v); if ((a.deck().quiz.music || 'auto') !== v) a.change(function(d){ d.quiz.music = v; }); else a.redraw(); }
   else if (act === 'play') a.play();
+  else if (act === 'addclip') addClip('');
+  else if (act === 'delclip'){ const id = t.dataset.v; quizQuiet(); a.change(function(d){ d.quiz.clips = (d.quiz.clips || []).filter(function(c){ return c.id !== id; }); if (!d.quiz.clips.length) delete d.quiz.clips; if (d.quiz.music === id) d.quiz.music = 'auto'; d.quiz.questions.forEach(function(q){ if (q.music === id) delete q.music; }); }); }
 }
 export function quizStopCount(v, a){ api = a; v = Math.round(+v); if (v >= 1) setStop({ n: Math.min(Q_MAX, v) }); else a.redraw(); }
 /* The mark between two slides of the strip. */
@@ -64,7 +106,7 @@ export function quizChips(d){
 
 /* ================= The question window ================= */
 export function openQuestions(a){
-  api = a; pasting = false; notes = [];
+  api = a; pasting = false; settings = false; notes = [];
   if (!list().length) edit(function(z){ z.questions.push(newQuestion('choice', fr())); });
   at = Math.min(at, list().length - 1);
   let el = $('qe');
@@ -93,12 +135,15 @@ function focusText(){ const f = document.querySelector('#qe textarea[data-qf="te
 const item = function(q, i){ const m = missing(q); return '<b>' + (i + 1) + '</b><span>' + (esc(q.text) || '<i>New question</i>') + '</span>' + (m ? '<em title="' + m + '">!</em>' : ''); };
 function render(){
   const el = $('qe'), qs = list(), old = el.querySelector('.qe-list'), top = old ? old.scrollTop : 0;
-  el.innerHTML = '<aside class="qe-side"><div class="qe-list" role="listbox" aria-label="Questions">' + qs.map(function(x, i){ return '<button class="qe-it" role="option" data-qa="open" data-i="' + i + '" aria-selected="' + (i === at && !pasting) + '">' + item(x, i) + '</button>'; }).join('') + '</div>' +
+  el.innerHTML = '<aside class="qe-side">' + (alone() ? '<div class="qe-top"><button class="qe-it" data-qa="settings" aria-selected="' + settings + '"><span>Quiz settings</span></button></div>' : '') + '<div class="qe-list" role="listbox" aria-label="Questions">' + qs.map(function(x, i){ return '<button class="qe-it" role="option" data-qa="open" data-i="' + i + '" aria-selected="' + (i === at && !pasting && !settings) + '">' + item(x, i) + '</button>'; }).join('') + '</div>' +
     '<div class="qe-add"><button class="btn btn-primary sm" data-qa="add">+ Four choices</button><button class="btn btn-ghost sm" data-qa="addtf">+ True or false</button><button class="btn btn-ghost sm" data-qa="paste">Paste many</button></div></aside>' +
-    (pasting ? pasteHTML() : formHTML(qs[at]));
+    (settings ? settingsPage() : pasting ? pasteHTML() : formHTML(qs[at]));
   el.querySelector('.qe-list').scrollTop = top;
   const cur = el.querySelector('.qe-it[aria-selected="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   preview();
+}
+function settingsPage(){
+  return '<div class="qe-main qe-set"><header><h3>Quiz settings</h3><span class="grow"></span><button class="btn btn-ghost sm" data-qp="play">Play the quiz</button><button class="btn btn-primary sm" data-qa="close">Done</button></header>' + settingsHTML(api.deck()) + '</div>';
 }
 function pasteHTML(){
   return '<div class="qe-main"><header><h3>Paste many questions</h3><span class="grow"></span><button class="btn btn-ghost sm" data-qa="nopaste">Cancel</button></header>' +
@@ -119,7 +164,8 @@ function formHTML(q){
     }).join('') + (q.answers.filter(function(a){ return a.ok; }).length > 1 ? '<p class="qe-hint">Several answers are right: any of them earns the points.</p>' : '') +
     '<p class="qe-l">Time</p><div class="ed-chips">' + TIMES.map(function(t){ return '<button data-qa="time" data-v="' + t + '" aria-pressed="' + (q.time === t) + '">' + t + ' s</button>'; }).join('') + '</div>' +
     '<label class="qe-l">Why <small>shown with the answer, optional</small><input type="text" data-qf="why" maxlength="' + WHY_MAX + '" value="' + esc(q.why || '') + '" autocomplete="off"></label>' +
-    '<label class="qe-l">Music <small>plays while they answer</small><select data-qmus="1"><option value="">Like the whole quiz</option><option value="off"' + (q.music === 'off' ? ' selected' : '') + '>None</option>' + QUIZ_TRACKS.map(function(t){ return '<option value="' + t[0] + '"' + (q.music === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>' +
+    '<label class="qe-l">Music <small>plays while they answer</small><select data-qmus="1"><option value="">Like the whole quiz</option><option value="off"' + (q.music === 'off' ? ' selected' : '') + '>None</option>' + tracks().map(function(t){ return '<option value="' + t[0] + '"' + (q.music === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select></label>' +
+    '<div class="qe-row"><button class="btn btn-ghost sm" data-qa="addclip">Add your own music</button></div>' +
     pic('img', 'Picture', 'while they answer, optional') + pic('aimg', 'Answer picture', 'takes its place with the answer, optional') + '</div>' +
     '<div class="qe-prev"><p class="qe-l">On the big screen</p><div id="qe-prev"></div></div></div></div>';
 }
@@ -159,9 +205,11 @@ function onClick(e){
   const a = t.dataset.qa, i = +t.dataset.i;
   quizQuiet();
   if (a !== 'dopaste') notes = [];
-  if (a === 'close') return closeQuestions();
-  if (a === 'open'){ at = i; pasting = false; render(); return; }
-  if (a === 'add' || a === 'addtf'){ pasting = false; add([newQuestion(a === 'add' ? 'choice' : 'tf', fr())]); render(); focusText(); return; }
+  if (a === 'close'){ const quizOnly = alone(); closeQuestions(); if (quizOnly) api.exit(); return; }
+  if (a === 'settings'){ settings = true; pasting = false; render(); return; }
+  if (a === 'open'){ at = i; pasting = false; settings = false; render(); return; }
+  settings = false;
+  if (a === 'add' || a === 'addtf'){ pasting = false; const nq = newQuestion(a === 'add' ? 'choice' : 'tf', fr()); if (list().length) nq.time = list()[list().length - 1].time; add([nq]); render(); focusText(); return; }
   if (a === 'paste' || a === 'nopaste'){ pasting = a === 'paste'; render(); const f = $('qe-paste'); if (f) f.focus(); return; }
   if (a === 'dopaste'){
     const r = parseQuestions($('qe-paste').value, fr()); if (!r.questions.length){ $('qe-found').textContent = 'No question found. Follow the example.'; return; }
@@ -171,6 +219,7 @@ function onClick(e){
   }
   if (a === 'ok') edit(function(z){ const q = z.questions[at]; if ((e.ctrlKey || e.metaKey) && q.type !== 'tf') q.answers[i].ok = !q.answers[i].ok; else q.answers.forEach(function(x, k){ x.ok = k === i; }); });
   else if (a === 'time') edit(function(z){ z.questions[at].time = +t.dataset.v; });
+  else if (a === 'addclip'){ addClip(list()[at].id); return; }
   else if (a === 'noimg') edit(function(z){ delete z.questions[at][t.dataset.f]; });
   else if (a === 'up' || a === 'down'){ const to = at + (a === 'up' ? -1 : 1); if (to < 0 || to >= list().length) return; edit(function(z){ const q = z.questions.splice(at, 1)[0]; z.questions.splice(to, 0, q); }); at = to; }
   else if (a === 'dup'){ if (list().length >= Q_MAX) return; edit(function(z){ const c = JSON.parse(JSON.stringify(z.questions[at])); c.id = qid(); z.questions.splice(at + 1, 0, c); }); at++; }
@@ -181,7 +230,7 @@ function onClick(e){
 function onKey(e){
   e.stopPropagation();
   const typing = e.target.matches('input,textarea'), mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if (e.key === 'Escape'){ e.preventDefault(); if (pasting){ pasting = false; render(); } else closeQuestions(); }
+  if (e.key === 'Escape'){ e.preventDefault(); if (pasting || settings){ pasting = settings = false; render(); } else { const quizOnly = alone(); closeQuestions(); if (quizOnly) api.exit(); } }
   else if (mod && !typing && k === 'z'){ e.preventDefault(); if (e.shiftKey) api.redo(); else api.undo(); }
   else if (mod && !typing && k === 'y'){ e.preventDefault(); api.redo(); }
   else if (e.key === 'Enter' && e.target.dataset.qans){ e.preventDefault(); const f = document.querySelector('#qe input[data-qans="' + (+e.target.dataset.qans + 1) + '"]') || document.querySelector('#qe input[data-qf="why"]'); if (f) f.focus(); }
